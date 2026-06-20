@@ -132,3 +132,4 @@ class WarehouseModel(Model):
         self.datacollector.collect(self)
         # Mesa 3.x: self.agents.shuffle_do() replaces schedule.step()
         self.agents.shuffle_do("step")
+        self._place_packages()

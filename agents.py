@@ -22,6 +22,7 @@ class RobotAgent(Agent):
         self.waybill = None  # Current package being carried
         self.path    = []    # Remaining waypoints
         self.home = (0, 0)   # Default home position; can be changed if needed
+        self.destination = None  # Current destination
         self.collection_point_index = 0
         self.battery_charge = 20
         self.max_battery_charge = 20
@@ -39,12 +40,12 @@ class RobotAgent(Agent):
 
     def find_charger(self):
         self.previous_state = self.state
-        self.previous_path = self.path.copy()
+        self.previous_desination = self.destination
         print(f"Robot {self.unique_id} battery depleted. Going to charge.")
         self.state = self.GOING_TO_CHARGE
         # Plan path to nearest charging point
         nearest_charging_point = min(self.model.charging_points, key=lambda cp: abs(cp[0] - self.pos[0]) + abs(cp[1] - self.pos[1]))
-        self.path = self._plan_path(self.pos, nearest_charging_point)
+        self.set_destination(nearest_charging_point)
 
     # ------------------------------------------------------------------
     # Mesa lifecycle
@@ -71,7 +72,7 @@ class RobotAgent(Agent):
           if self.model.collection_bins[self.collection_point_index].inventory_count() > 0:
             print(f"Robot {self.unique_id} is claiming a package at {self.collection_point_index}.")
             self.waybill = self.model.collection_bins[self.collection_point_index].remove_item()            
-            self.path = self._plan_path(self.pos, self.waybill.delivery_location)
+            self.set_destination(self.waybill.delivery_location)
             self.model.register_collection(self.waybill.package_id)
             self.state = self.TO_DROP
 
@@ -80,7 +81,9 @@ class RobotAgent(Agent):
                 self.find_charger()
                 return
             if self.path:
-                self._move_one_step()
+                if(self._move_one_step() == False):
+                  if self.distance_to(self.destination) < 2:
+                    self._drop_package()                    
             else:
                 self._drop_package()
 
@@ -95,10 +98,12 @@ class RobotAgent(Agent):
 
         elif self.state == self.GOING_TO_CHARGE:
             if self.path:
-                self._move_one_step()
-            else:
-                print(f"Robot {self.unique_id} at charging point {self.pos}. Starting to charge.")
-                self.state = self.CHARGING
+              if(self._move_one_step() == False):
+                if self.distance_to(self.destination) < 2:
+                  print(f"Robot {self.unique_id} reached charging point {self.pos}. Starting to charge.")
+                  self.state = self.CHARGING
+                else:
+                  self.set_destination(self.destination)
 
         elif self.state == self.CHARGING:
             if self.battery_charge < self.max_battery_charge:
@@ -106,7 +111,7 @@ class RobotAgent(Agent):
             else:
                 print(f"Robot {self.unique_id} finished charging. Returning to previous task.")
                 self.state = self.previous_state
-                self.path = self.previous_path.copy()                
+                self.set_destination(self.previous_desination)
 
     # ------------------------------------------------------------------
     # State transitions
@@ -119,18 +124,26 @@ class RobotAgent(Agent):
         self._go_home()
 
     def _go_home(self):
-        self.path = self._plan_path(self.pos, self.home)
+        self.set_destination(self.home)
         self.state = self.GOING_HOME
 
     # ------------------------------------------------------------------
     # Movement & pathfinding
     # ------------------------------------------------------------------
+    def set_destination(self, destination):
+        self.destination = destination
+        self.path = self._plan_path(self.pos, destination)
 
     def _move_one_step(self):
         if self.battery_charge > 0:
           self.battery_charge -= 1
+        if len(self.path) == 0:
+          return False
         next_cell = self.path.pop(0)
-        self.model.grid.move_agent(self, next_cell)
+        if self.model.grid.is_cell_empty(next_cell):
+          self.model.grid.move_agent(self, next_cell)
+          return True
+        return False          
 
     def _plan_path(self, start, goal):
         obstacles = self._obstacle_cells()
@@ -144,13 +157,16 @@ class RobotAgent(Agent):
         return path
 
     def _obstacle_cells(self):
-        """Treat other robots' positions as soft obstacles."""
+        """Treat other robots' positions as obstacles."""
         obstacles = set()
         for agent in self.model.agents:
             if isinstance(agent, RobotAgent) and agent is not self:
                 if agent.pos is not None:
                     obstacles.add(agent.pos)
         return obstacles
+
+    def distance_to(self, pos):
+        return abs(self.pos[0] - pos[0]) + abs(self.pos[1] - pos[1])
 
 class StorageBinAgent(Agent):
     def __init__(self, model):

@@ -9,12 +9,10 @@ from model import WarehouseModel
 
 def agent_portrayal(agent):
   if isinstance(agent, RobotAgent):
-    color = {
-        "idle":      "#cccccc",   # blue
-        "to_pickup": "#cccccc",   # orange
-        "to_drop":   "#ff0000",   # green
-    }.get(agent.state, "#cccccc")
-    return {"color": color, "size": 25, "marker": "o"}
+    if agent.waybill != None:
+      return {"color": "#ff0000", "size": 30, "marker": "o"}
+    else:
+      return {"color": "#cccccc", "size": 30, "marker": "o"}
 
   if isinstance(agent, StorageBinAgent):
     return {"color": "#8e44ad", "size": 60, "marker": "s"}
@@ -41,6 +39,25 @@ def Page():
   space  = make_space_component(agent_portrayal)
   chart  = make_plot_component("Delivered")
 
-  viz = SolaraViz(model, components=[space, chart], name="Warehouse Robot Simulation")
+  viz = SolaraViz(model, components=[space, chart, AgentStatusPanel], name="Warehouse Robot Simulation")
   viz  # noqa — SolaraViz serves itself when run via `solara run`
   print("Run with:  solara run view.py")
+
+
+import solara
+from mesa.visualization.utils import update_counter
+
+@solara.component
+def AgentStatusPanel(model):
+    update_counter.get()  # triggers a re-render on every model.step()
+    rows = "<br>".join(
+        f"| {agent.unique_id} | {getattr(agent, 'state', '-')} |{getattr(agent, 'battery_charge', '-')} | {agent.pos} |"
+        for agent in model.agents if isinstance(agent, RobotAgent)
+    )
+    solara.Markdown(
+        f"""
+| ID | State | Battery Charge | Position |
+|----|--------|----------|<br>
+{rows}
+"""
+    )
