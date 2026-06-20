@@ -4,30 +4,29 @@ from mesa.space import MultiGrid
 from mesa.datacollection import DataCollector
 import solara
 from mesa.visualization import SolaraViz, make_space_component, make_plot_component
-from agents import RobotAgent, PackageAgent, StorageBinAgent, CollectionBinAgent
+from agents import RobotAgent, StorageBinAgent, CollectionBinAgent, ChargingPointAgent
 from model import WarehouseModel
 
 def agent_portrayal(agent):
   if isinstance(agent, RobotAgent):
     color = {
-        "idle":      "#4a90d9",   # blue
-        "to_pickup": "#f5a623",   # orange
-        "to_drop":   "#7ed321",   # green
-    }.get(agent.state, "grey")
-    return {"color": color, "size": 30, "marker": "o"}
-
-  if isinstance(agent, PackageAgent):
-    return {"color": "#000", "size": 20, "marker": "s"}
+        "idle":      "#cccccc",   # blue
+        "to_pickup": "#cccccc",   # orange
+        "to_drop":   "#ff0000",   # green
+    }.get(agent.state, "#cccccc")
+    return {"color": color, "size": 25, "marker": "o"}
 
   if isinstance(agent, StorageBinAgent):
-    color = {
-        "fulfillment": "#8e44ad",  # purple
-        "returns":     "#f39c12",  # yellow
-    }.get(agent.bin_type, "grey")
-    return {"color": color, "size": 25, "marker": "D"}
+    return {"color": "#8e44ad", "size": 60, "marker": "s"}
 
   if isinstance(agent, CollectionBinAgent):
-    return {"color": "#202020", "size": 25, "marker": "s"}
+    if len(agent.inventory) > 0:
+      return {"color": "#ff0000", "size": 60, "marker": "s"}
+    else:
+      return {"color": "#cccccc", "size": 60, "marker": "s"}
+
+  if isinstance(agent, ChargingPointAgent):
+    return {"color": "#f39c12", "size": 60, "marker": "s"}
 
 @solara.component
 def Page():

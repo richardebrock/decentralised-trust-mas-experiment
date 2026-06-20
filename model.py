@@ -2,7 +2,7 @@ import random
 from mesa import Model
 from mesa.space import MultiGrid
 from mesa.datacollection import DataCollector
-from agents import RobotAgent, PackageAgent, StorageBinAgent, CollectionBinAgent
+from agents import RobotAgent, StorageBinAgent, CollectionBinAgent, ChargingPointAgent
 from waybill import Waybill
 
 class WarehouseModel(Model):
@@ -20,8 +20,7 @@ class WarehouseModel(Model):
 
         cx  = width // 2
         cy = height // 2
-
-        self.collection_points: list[tuple[int, int]] = [(cx-1,cy-1),(cx,cy-1),(cx+1,cy-1),(cx+1,cy),(cx+1,cy+1),(cx,cy+1),(cx-1,cy+1),(cx-1,cy)]
+        
         self.home_points: list[tuple[int, int]] = []
         home_width = 5
         home_height = 5
@@ -33,11 +32,16 @@ class WarehouseModel(Model):
               self.home_points.append((x, y))
             elif (yy == 0 or yy == home_height-1) and (xx > 0 and xx < home_width - 1):
               self.home_points.append((x, y))
-                
-        self.returns_bins: list[tuple[int, int]] = [(0, 3), (0, self.height - 4), (self.width - 1, 3), (self.width - 1, self.height - 4)]
-        self.fulfillment_bins: list[tuple[int, int]] = [(3, 0), (self.width - 4, 0), (3, self.height - 1), (self.width - 4, self.height - 1)]
+
+        self.collection_points: list[tuple[int, int]] = [(cx-1,cy-1),(cx,cy-1),(cx+1,cy-1),(cx+1,cy),(cx+1,cy+1),(cx,cy+1),(cx-1,cy+1),(cx-1,cy)]
+        self.delivery_points: list[tuple[int, int]] = [(3, 0), (self.width - 4, 0), (3, self.height - 1), (self.width - 4, self.height - 1)]        
+        self.charging_points: list[tuple[int, int]] = [(4, 4), (4, self.height - 5), (self.width - 5, 4), (self.width - 5, self.height - 5)]
 
         self.waybills = [None] * len(self.collection_points)
+
+        self.collection_bins = []
+        self.delivery_bins = []
+        self.charging_points_agents = []
 
         self.delivered_count  = 0
         self._pkg_id_counter  = 0
@@ -46,36 +50,30 @@ class WarehouseModel(Model):
             model_reporters={"Delivered": "delivered_count"},
             agent_reporters={"State": lambda a: getattr(a, "state", None)},
         )
-
-        self._place_robots(n_robots)
-        self._place_packages()
+        
         self._place_storage_bins()
         self._place_collection_bins()
-
+        self._place_charging_points()
+        self._place_robots(n_robots)
+        self._place_packages()
 
     # ------------------------------------------------------------------
     # Setup helpers
     # ------------------------------------------------------------------
     def _place_storage_bins(self):
         # Place storage bins in the warehouse (e.g., at fixed positions)        
-        fulfillment_location_count = len(self.fulfillment_bins)
-        for i in range(fulfillment_location_count):
-            storage_bin = StorageBinAgent(self, bin_type="fulfillment")
-            self.grid.place_agent(storage_bin, self.fulfillment_bins[i])
-            self.fulfillment_bins.append(storage_bin)        
-        returns_location_count = len(self.returns_bins)
-        for i in range(returns_location_count):
-            storage_bin = StorageBinAgent(self, bin_type="returns")
-            self.grid.place_agent(storage_bin, self.returns_bins[i])
-            self.returns_bins.append(storage_bin)            
+        delivery_location_count = len(self.delivery_points)
+        for i in range(delivery_location_count):
+            storage_bin = StorageBinAgent(self)
+            self.grid.place_agent(storage_bin, self.delivery_points[i])
+            self.delivery_bins.append(storage_bin)        
         
     def _place_collection_bins(self):
         # Place collection bins in the warehouse (e.g., at fixed positions)
-        self.collection_bins = []
-        collection_location_count = len(self.collection_bins)
+        collection_location_count = len(self.collection_points)
         for i in range(collection_location_count):
             collection_bin = CollectionBinAgent(self)
-            self.grid.place_agent(collection_bin, self.collection_bins[i])
+            self.grid.place_agent(collection_bin, self.collection_points[i])            
             self.collection_bins.append(collection_bin)
 
     def _place_robots(self, n):      
@@ -89,19 +87,21 @@ class WarehouseModel(Model):
         robot.set_home_location(self.home_points[i])
 
     def _place_packages(self):
-      collection_point_count = len(self.collection_points)  
-      for i in range(collection_point_count):
-        if (self.waybills[i] == None):
-          delivery_location = self._random_empty_cell(exclude={self.collection_points[i]})
-          self.waybills[i] = Waybill(package_id=self._pkg_id_counter, pickup_location=self.collection_points[i], delivery_location=delivery_location)
+      collection_bin_count = len(self.collection_bins)  
+      for i in range(collection_bin_count):
+        if (self.collection_bins[i].inventory_count() == 0):
+          delivery_location = self._random_delivery_bin()
+          waybill = Waybill(package_id=self._pkg_id_counter, pickup_location=self.collection_points[i], delivery_location=delivery_location)
+          self.collection_bins[i].add_item(waybill)
           self._pkg_id_counter += 1
-          print(f"Spawning package {self.waybills[i].package_id} at {self.collection_points[i]} with delivery to {delivery_location}")          
-          pkg = PackageAgent(self, self.waybills[i].package_id)
-          self.grid.place_agent(pkg, self.waybills[i].pickup_location)
+          print(f"Adding package to {self.collection_points[i]} with delivery to {delivery_location}")          
 
-    def _spawn_package(self, position):
-        src = position
-        
+    def _place_charging_points(self):
+        # Place charging points in the warehouse (e.g., at fixed positions)
+        for pos in self.charging_points:
+            charging_point = ChargingPointAgent(self)
+            self.grid.place_agent(charging_point, pos)
+            self.charging_points_agents.append(charging_point)
 
     def _random_empty_cell(self, exclude=None):
         exclude = exclude or set()
@@ -112,20 +112,17 @@ class WarehouseModel(Model):
             if pos not in exclude and self.grid.is_cell_empty(pos):
                 return pos
 
+    def _random_delivery_bin(self):
+        return self._rng.choice(self.delivery_points)
+
     # ------------------------------------------------------------------
     # Package lifecycle (called by robots)
     # ------------------------------------------------------------------
     def register_collection(self, package_id):
-        print(f"Package {package_id} collected.")
-        for package in self.grid.agents:
-          if isinstance(package, PackageAgent) and package.unique_id == package_id:            
-            print(f"Removing package {package_id} from the grid.")
-            self.grid.remove_agent(package)
-            break
+        print(f"Package {package_id} collected.")        
 
     def register_delivery(self):
         self.delivered_count += 1
-        #self._spawn_package()  # Keep the warehouse busy
 
     # ------------------------------------------------------------------
     # Mesa lifecycle
