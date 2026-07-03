@@ -2,7 +2,7 @@ import random
 from mesa import Model
 from mesa.space import MultiGrid
 from mesa.datacollection import DataCollector
-from agents import RobotAgent, StorageBinAgent, CollectionBinAgent, ChargingPointAgent
+from agents import RobotAgent, StorageBinAgent, CollectionBinAgent, ChargingPointAgent, PassiveAgent
 from waybill import Waybill
 
 class WarehouseModel(Model):
@@ -10,11 +10,12 @@ class WarehouseModel(Model):
     def __init__(self, width=21, height=21, n_robots=12, n_packages=6, seed=None):
         super().__init__(seed=seed)
 
-        print(f"Initializing WarehouseModel with width={width}, height={height}, n_robots={n_robots}, n_packages={n_packages}, seed={seed}")
+        print(f"Initializing WarehouseModel with width={width}, height={height}, n_robots={n_robots}, n_packages={n_packages}, seed={seed}")        
 
         self.width  = width
         self.height = height
         self.grid   = MultiGrid(width, height, torus=False)
+        self.max_steps = 1000
 
         self._rng = random.Random(seed)
 
@@ -35,10 +36,11 @@ class WarehouseModel(Model):
 
         self.collection_points: list[tuple[int, int]] = [(cx-1,cy-1),(cx,cy-1),(cx+1,cy-1),(cx+1,cy),(cx+1,cy+1),(cx,cy+1),(cx-1,cy+1),(cx-1,cy)]
         self.delivery_points: list[tuple[int, int]] = [(3, 0), (self.width - 4, 0), (3, self.height - 1), (self.width - 4, self.height - 1)]        
-        self.charging_points: list[tuple[int, int]] = [(4, 4), (4, self.height - 5), (self.width - 5, 4), (self.width - 5, self.height - 5)]
+        self.charging_points: list[tuple[int, int]] = [(4, 4), (4, self.height - 5), (self.width - 5, 4), (self.width - 5, self.height - 5)]        
 
         self.waybills = [None] * len(self.collection_points)
 
+        self.robots = []
         self.collection_bins = []
         self.delivery_bins = []
         self.charging_points_agents = []
@@ -51,17 +53,20 @@ class WarehouseModel(Model):
             agent_reporters={"State": lambda a: getattr(a, "state", None)},
         )
         
+        center_block_agent = PassiveAgent(self);
+        self.grid.place_agent(center_block_agent, (10,10))
+
         self._place_storage_bins()
         self._place_collection_bins()
         self._place_charging_points()
         self._place_robots(n_robots)
-        self._place_packages()
+        self._place_packages()        
 
     # ------------------------------------------------------------------
     # Setup helpers
     # ------------------------------------------------------------------
     def _place_storage_bins(self):
-        # Place storage bins in the warehouse (e.g., at fixed positions)        
+        # Place storage bins in the warehouse (e.g., at fixed positions)
         delivery_location_count = len(self.delivery_points)
         for i in range(delivery_location_count):
             storage_bin = StorageBinAgent(self)
@@ -85,6 +90,8 @@ class WarehouseModel(Model):
         pos   = self._random_empty_cell()
         self.grid.place_agent(robot, pos)
         robot.set_home_location(self.home_points[i])
+        robot.set_charging_points(self.charging_points)
+        self.robots.append(robot)
 
     def _place_packages(self):
       collection_bin_count = len(self.collection_bins)  
@@ -129,6 +136,10 @@ class WarehouseModel(Model):
     # ------------------------------------------------------------------
 
     def step(self):
+        if self.steps >= self.max_steps:
+          self.running = False
+          print("Maximum steps reached. Stopping the simulation.")
+          return
         self.datacollector.collect(self)
         # Mesa 3.x: self.agents.shuffle_do() replaces schedule.step()
         self.agents.shuffle_do("step")
