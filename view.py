@@ -4,7 +4,7 @@ from mesa.space import MultiGrid
 from mesa.datacollection import DataCollector
 import solara
 from mesa.visualization import SolaraViz, make_space_component, make_plot_component
-from agents import RobotAgent, StorageBinAgent, CollectionBinAgent, ChargingPointAgent, PassiveAgent
+from agents import RobotAgent, StorageBinAgent, CollectionBinAgent, ChargingStationAgent, PassiveAgent
 from model import WarehouseModel
 
 def agent_portrayal(agent):
@@ -23,8 +23,10 @@ def agent_portrayal(agent):
     else:
       return {"color": "#cccccc", "size": 60, "marker": "s"}
 
-  if isinstance(agent, ChargingPointAgent):
-    return {"color": "#f39c12", "size": 60, "marker": "s"}
+  if isinstance(agent, ChargingStationAgent):
+    if agent.health > 0:
+      return {"color": "#f39c12", "size": 60, "marker": "s"}
+    return {"color": "#222222", "size": 60, "marker": "d"}
 
   if isinstance(agent, PassiveAgent):
     return {"color": "#444444", "size": 60, "marker": "s"}
@@ -37,11 +39,11 @@ def Page():
   n_robots = 12
   n_packages = 0
 
-  model = WarehouseModel(width=width, height=height, n_robots=n_robots, n_packages=n_packages)
+  model = WarehouseModel(width=width, height=height, n_robots=n_robots, n_packages=n_packages, seed=21644)
 
   space  = make_space_component(agent_portrayal)
   chart  = make_plot_component("Delivered")
-  chart2  = make_plot_component("Delivered")
+  chart2  = make_plot_component("Failed Charger Visits")
 
   viz = SolaraViz(model, components=[space, chart, chart2, AgentStatusPanel], name="Warehouse Robot Simulation")
   viz  # noqa — SolaraViz serves itself when run via `solara run`
@@ -54,8 +56,35 @@ from mesa.visualization.utils import update_counter
 @solara.component
 def AgentStatusPanel(model):
     update_counter.get()  # triggers a re-render on every model.step()
-    rows = "".join(
-        f"<tr><td>{agent.unique_id}</td><td>{getattr(agent, 'battery_charge', '-')} </td><td> {agent.pos} </td><td>{getattr(agent, 'times_battery_charged', '-')}</td><td> {getattr(agent, 'packages_delivered', '-')} </td><td>{getattr(agent, 'state', '-')} </td></tr>"
-        for agent in model.agents if isinstance(agent, RobotAgent)
-    )
-    solara.Markdown(f"<br><br><table><tr><td><b>ID</b></td><td><b>Battery</b></td><td><b>Position</b></td><td><b>Charge Count</b></td><td><b>Delivered</b></td><td><b>Status</b></td></tr>{rows}</table>")
+
+    rows = ""
+    for agent in model.agents:
+      if isinstance(agent, RobotAgent):
+        agent.update_charger_report()
+        rows += f"<tr>"
+        rows += f"<td>{agent.unique_id}</td>"
+        rows += f"<td>{getattr(agent, 'battery_charge', '-')} </td>"
+        rows += f"<td>{agent.pos} </td>"
+        rows += f"<td>{getattr(agent, 'times_battery_charged', '-')}</td>"
+        rows += f"<td>{getattr(agent, 'charger_failed_count', '-')}</td>"
+        rows += f"<td>{getattr(agent, 'packages_delivered', '-')} </td>"
+        rows += f"<td>{getattr(agent, 'charging_status_report', '-')} </td>"
+        rows += f"<td>{getattr(agent, 'agent_trust_report', '-')} </td>"
+        rows += f"<td>{getattr(agent, 'state', '-')} </td>"
+        rows += f"</tr>"
+
+    table = f"<br><br><table><tr>"
+    table += f"<td><b>ID</b></td>"
+    table += f"<td><b>Battery</b></td>"
+    table += f"<td><b>Position</b></td>"
+    table += f"<td><b>Charged</b></td>"
+    table += f"<td><b>Failed</b></td>"
+    table += f"<td><b>Delivered</b></td>"
+    table += f"<td><b>Chargers</b></td>"
+    table += f"<td><b>Untrusted</b></td>"
+    table += f"<td><b>Status</b></td>"
+    table += f"</tr>"
+    table += f"{rows}"
+    table += f"</table>"
+
+    solara.Markdown(table)

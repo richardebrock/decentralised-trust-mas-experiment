@@ -2,7 +2,7 @@ import random
 from mesa import Model
 from mesa.space import MultiGrid
 from mesa.datacollection import DataCollector
-from agents import RobotAgent, StorageBinAgent, CollectionBinAgent, ChargingPointAgent, PassiveAgent
+from agents import RobotAgent, StorageBinAgent, CollectionBinAgent, ChargingStationAgent, PassiveAgent
 from waybill import Waybill
 
 class WarehouseModel(Model):
@@ -17,7 +17,7 @@ class WarehouseModel(Model):
         self.grid   = MultiGrid(width, height, torus=False)
         self.max_steps = 1000
 
-        self._rng = random.Random(seed)
+        self._rng = random.Random(seed)        
 
         cx  = width // 2
         cy = height // 2
@@ -47,9 +47,15 @@ class WarehouseModel(Model):
 
         self.delivered_count  = 0
         self._pkg_id_counter  = 0
+        self.failed_charger_visits = 0;
+
+        # control variables for testing bad robot and bad charger behavior
+        self.consensus_threshold = 8
+        self.bad_robot_id = 9999
+        self.bad_charger_id = 16
 
         self.datacollector = DataCollector(
-            model_reporters={"Delivered": "delivered_count"},
+            model_reporters={"Delivered": "delivered_count", "Failed Charger Visits": "failed_charger_visits"},
             agent_reporters={"State": lambda a: getattr(a, "state", None)},
         )
         
@@ -58,9 +64,9 @@ class WarehouseModel(Model):
 
         self._place_storage_bins()
         self._place_collection_bins()
-        self._place_charging_points()
+        self._place_charging_stations()
         self._place_robots(n_robots)
-        self._place_packages()        
+        #self._place_packages()        
 
     # ------------------------------------------------------------------
     # Setup helpers
@@ -90,23 +96,23 @@ class WarehouseModel(Model):
         pos   = self._random_empty_cell()
         self.grid.place_agent(robot, pos)
         robot.set_home_location(self.home_points[i])
-        robot.set_charging_points(self.charging_points)
+        robot.set_charging_station_table(self.charging_points_agents)
         self.robots.append(robot)
 
     def _place_packages(self):
       collection_bin_count = len(self.collection_bins)  
       for i in range(collection_bin_count):
-        if (self.collection_bins[i].inventory_count() == 0):
+        if (self.collection_bins[i].inventory_count() == 0 and self.collection_bins[i].ready_for_package()):
           delivery_location = self._random_delivery_bin()
           waybill = Waybill(package_id=self._pkg_id_counter, pickup_location=self.collection_points[i], delivery_location=delivery_location)
           self.collection_bins[i].add_item(waybill)
           self._pkg_id_counter += 1
           print(f"Adding package to {self.collection_points[i]} with delivery to {delivery_location}")          
 
-    def _place_charging_points(self):
-        # Place charging points in the warehouse (e.g., at fixed positions)
+    def _place_charging_stations(self):
+        # Place charging stations in the warehouse (e.g., at fixed positions)
         for pos in self.charging_points:
-            charging_point = ChargingPointAgent(self)
+            charging_point = ChargingStationAgent(self)
             self.grid.place_agent(charging_point, pos)
             self.charging_points_agents.append(charging_point)
 

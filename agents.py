@@ -4,11 +4,11 @@ from astar import astar
 from dataclasses import dataclass
 
 @dataclass
-class ChargingPoint:
-    x: int
-    y: int
-    health: float = 1.0          # this robot's own belief
-    observed: bool = False        # has this robot visited it itself?
+class ChargingStation:
+  id: str
+  x: int
+  y: int
+  available: bool = True
 
 class RobotAgent(Agent):
     """
@@ -27,30 +27,59 @@ class RobotAgent(Agent):
     CHARGING = "charging"
 
     def __init__(self, model, initial_trust=1.0):
-        super().__init__(model)
+        super().__init__(model)        
         self.state   = self.RESETTING
         self.waybill = None  # Current package being carried
         self.path    = []    # Remaining waypoints
         self.home = (0, 0)   # Default home position; can be changed if needed
         self.destination = None  # Current destination
         self.previous_destination = None  # To remember the destination before charging
-        self.collection_point_index = 0        
+        self.collection_point_index = 0
         self.max_battery_charge = 20
         self.battery_charge = random.randrange(5, self.max_battery_charge)
         self.previous_state = None  # To remember the state before charging
         self.previous_path = []  # To remember the path before charging
         self.packages_delivered = 0
         self.times_battery_charged = 0
+        self.docked_charger_agent = None
+        self.charger_failed_count = 0
+        self.charging_station_table = []
+        self.agent_trust_table: dict[int, float] = {}  # neighbor unique_id -> trust score (0-1)
+        self.message_queue = []
+        # report variables listed by the view
+        self.charging_status_report = ""
+        self.agent_trust_report = ""
 
         self.counter = 0
         self.cindex = 0
-       
+
+    def update_charger_report(self):
+        # Update the charger status report for display
+        self.charging_status_report = ""
+        for cs in self.charging_station_table:
+            if len(self.charging_status_report) > 0:
+                self.charging_status_report += ","
+            self.charging_status_report += "1" if cs.available else "0"
+
+    def update_trust_report(self):
+        # Update the trust report for display
+        self.agent_trust_report = ""
+        for other_id, trust_level in self.agent_trust_table.items():
+            if trust_level < 0.5:
+                if len(self.agent_trust_report) > 0:
+                  self.agent_trust_report += ","
+                self.agent_trust_report += f"{other_id}"
+
+    def get_trust(self, other_id):
+        return self.agent_trust_table.setdefault(other_id, 1)
 
     def set_home_location(self, home):
         self.home = home
 
-    def set_charging_points(self, charging_points):
-        self.charging_points = [ChargingPoint(x, y) for (x, y) in charging_points]
+    def set_charging_station_table(self, charging_stations):
+        for charging_station_agent in charging_stations:
+          cs = ChargingStation(charging_station_agent.unique_id,charging_station_agent.pos[0],charging_station_agent.pos[1])
+          self.charging_station_table.append(cs)
 
     def has_enough_battery(self):
         if self.battery_charge <= 0:            
@@ -63,24 +92,46 @@ class RobotAgent(Agent):
         self.previous_destination = self.destination
         self.state = self.LOOKING_FOR_CHARGER
 
-    def find_charger(self):              
+    def get_chargingstation_by_position(self, position):
+        for cs in self.charging_station_table:
+            print(f"==== cs.x = {cs.x}, cs.y = {cs.y}, position = {position}")
+            if (cs.x, cs.y) == position:
+                print(f"==== Found Charging station at {position}")
+                return cs
+        print(f"==== Charging station not found at {position}")
+        return None
+
+    def get_chargingstation_by_id(self, id):
+        for cs in self.charging_station_table:
+            if (cs.id) == id:
+                return cs        
+        return None        
+
+    def get_charger_agents_at_position(self, position):
+        agents = self.model.grid.get_neighbors(position, moore=False, include_center=True, radius=0)
+        for agent in agents:
+            if isinstance(agent, ChargingStationAgent):
+                return agent
+        return None        
+
+    def find_closest_charging_station(self):
         # get a debug report
-        charge_station_report = ""
-        for cp in self.charging_points:
-            charge_station_report += f"({cp.x}, {cp.y}): {cp.health:.2f}, "
-        print(f"Robot {self.unique_id} has the following charging stations available: {charge_station_report}")
+        charge_station_debug_report = ""
+        for cs in self.charging_station_table:
+            charge_station_debug_report += f"({cs.x}, {cs.y}): {cs.available}, "
+        print(f"Robot {self.unique_id} has the following charging stations available: {charge_station_debug_report}")
         # get a list of charging stations that are working
-        candidates = [cp for cp in self.charging_points if cp.health > 0]
-        if candidates:
-          # Plan path to nearest charging point
-          nearest_charging_point = min(candidates,
-              key=lambda cp: abs(cp.x - self.pos[0]) + abs(cp.y - self.pos[1])
+        available_charging_points = [cs for cs in self.charging_station_table if cs.available]
+        if available_charging_points:
+          # Plan path to nearest Charging station
+          nearest_charging_point = min(available_charging_points,
+              key=lambda cs: abs(cs.x - self.pos[0]) + abs(cs.y - self.pos[1])
           )
-          self.state = self.GOING_TO_CHARGE          
           print(f"Robot {self.unique_id} battery depleted. Going to charge.")
+          self.state = self.GOING_TO_CHARGE                    
           self.set_destination((nearest_charging_point.x, nearest_charging_point.y))            
         else:
-          print(f"Robot {self.unique_id} battery depleted. No usable charging points available. Robot is dead.")
+          print(f"Robot {self.unique_id} battery depleted. No usable Charging stations available. Robot is dead.")
           nearest_charging_point = None  # handle: no usable charger, all dead        
 
     # ------------------------------------------------------------------
@@ -106,11 +157,12 @@ class RobotAgent(Agent):
 
         elif self.state == self.WAIT_FOR_PACKAGE:
           if self.model.collection_bins[self.collection_point_index].inventory_count() > 0:
-            print(f"Robot {self.unique_id} is claiming a package at {self.collection_point_index}.")
-            self.waybill = self.model.collection_bins[self.collection_point_index].remove_item()            
-            self.set_destination(self.waybill.delivery_location)
-            self.model.register_collection(self.waybill.package_id)
-            self.state = self.TO_DROP
+            print(f"Robot {self.unique_id} is requesting a package at {self.collection_point_index}.")
+            if self.model.collection_bins[self.collection_point_index].has_package_for_robot(self.unique_id):
+              self.waybill = self.model.collection_bins[self.collection_point_index].remove_item()
+              self.set_destination(self.waybill.delivery_location)
+              self.model.register_collection(self.waybill.package_id)
+              self.state = self.TO_DROP
 
         elif self.state == self.TO_DROP:
             if self.has_enough_battery() == False:
@@ -133,28 +185,56 @@ class RobotAgent(Agent):
                 self.state = self.RESETTING
 
         elif self.state == self.LOOKING_FOR_CHARGER:
-            self.find_charger()
+            self.find_closest_charging_station()
             
         elif self.state == self.GOING_TO_CHARGE:
             if self.path:
               if(self._move_one_step() == False):
                 if self.distance_to(self.destination) < 2:
-                  print(f"Robot {self.unique_id} reached charging point {self.pos}. Starting to charge.")
-                  self.state = self.CHARGING
+                  print(f"Robot {self.unique_id} reached Charging station {self.destination}. Starting to charge.")
+                  charging_point = self.get_chargingstation_by_position(self.destination)
+                  if charging_point is not None:
+                    charger_agent = self.get_charger_agents_at_position(self.destination)
+                    if charger_agent is not None:
+                      charging_point.available = charger_agent.get_health() > 0
+                      self.docked_charger_agent = charger_agent
+                    else:
+                      print("----------------------------- BUG 2 ---------------------------------")
+                      self.model.running = False
+                    self.state = self.CHARGING
+                  else:
+                    print("----------------------------- BUG 1 ---------------------------------")
+                    self.model.running = False
                 else:
                   self.set_destination(self.destination)
             else:
               self.set_destination(self.destination)
 
-        elif self.state == self.CHARGING:
-            if self.battery_charge < self.max_battery_charge:
-                self.battery_charge += 1
+        elif self.state == self.CHARGING:          
+            if self.battery_charge < self.max_battery_charge:                
+                if self.docked_charger_agent != None:
+                  charge_amount = self.docked_charger_agent.get_charge()
+                  if charge_amount == 0:
+                    self.charger_failed_count += 1
+                    self.model.failed_charger_visits += 1
+                    print(f"Robot {self.unique_id} found that the Charging station is broken. Looking for another charger.")
+                    charging_point = self.get_chargingstation_by_position(self.docked_charger_agent.pos)
+                    if charging_point is not None:
+                        charging_point.available = False
+                    self.docked_charger_agent = None
+                    self.find_closest_charging_station()
+                  else:
+                    self.battery_charge += charge_amount
             else:
                 print(f"Robot {self.unique_id} finished charging. Returning to previous task.")                
+                self.docked_charger_agent = None
                 self.times_battery_charged += 1
                 self.state = self.previous_state
                 self.set_destination(self.previous_destination)
-        self.socialise()
+        self.update_charger_report()
+        self.update_trust_report()
+        self.process_message_queue()
+        self.socialise()    
 
     # ------------------------------------------------------------------
     # State transitions
@@ -214,38 +294,86 @@ class RobotAgent(Agent):
 
 
     def socialise(self):
-      # 1. Look for adjacent agents (Four-directional / Manhattan movement)
-      # moore=False enforces the 4-directional grid requirement
-      neighbors = self.model.grid.get_neighbors(self.pos, moore=False, include_center=False)
-      peer_agents = [n for n in neighbors if isinstance(n, RobotAgent)]        
-      # 2. Exchange Information directly with encountered peers
-      for peer in peer_agents:
-          # Prepare our own report payload to give to the peer
-          # Deliver our report to the peer's queue/gating mechanism
-          peer.receive_status_report(self.unique_id, self.charging_points)
-      # bad robot simulation, self report that the first charging point is damaged
-      if self.unique_id == 20:
+      # --------------- bad robot simulation, self report that the first Charging station is damaged        
+      if self.unique_id == self.model.bad_robot_id:
           self.counter += 1
           if self.counter == 20:
             #self.counter = 0
-            if self.cindex < len(self.charging_points):
-              print(f"Robot {self.unique_id} is deciding that charging point {self.charging_points[self.cindex]} is damaged.")
-              self.charging_points[self.cindex].health = 0
+            if self.cindex < len(self.charging_station_table):
+              print(f"Robot {self.unique_id} is deciding that Charging station {self.charging_station_table[self.cindex]} is damaged.")
+              self.charging_station_table[self.cindex].available = False
               self.cindex += 1
+      # --------------- bad robot simulation end
+      # we always share out charger status reports with our peers
+      # look for adjacent agents
+      neighbors = self.model.grid.get_neighbors(self.pos, moore=True, include_center=False)
+      nearby_agents = [n for n in neighbors if isinstance(n, RobotAgent)]        
+      # exchange Information directly with encountered peers
+      for peer in nearby_agents:
+          # Prepare our own report payload to give to the peer
+          # Deliver our report to the peer's queue/gating mechanism
+          peer.receive_charging_station_report(self.unique_id, self.charging_station_table)
+          peer.receive_trust_update(self.unique_id, self.agent_trust_table)
+      nearby_collection_bins = [n for n in neighbors if isinstance(n, CollectionBinAgent)]        
+      # exchange trust information with collection bins
+      for peer in nearby_collection_bins:
+          peer.receive_trust_update(self.unique_id, self.agent_trust_table)          
     
-    def receive_status_report(self, sender_id, charging_points):
-        # Update our own knowledge of charging points based on the received report
-        for reported_cp in charging_points:
-            # Check if we already know about this charging point
-            existing_cp = next((cp for cp in self.charging_points if cp.x == reported_cp.x and cp.y == reported_cp.y), None)
-            if existing_cp:
-                # Update health if the reported health is lower (more damaged)
-                if reported_cp.health < existing_cp.health:
-                    existing_cp.health = reported_cp.health
-            else:
-                # If we don't know about this charging point, add it to our list
-                self.charging_points.append(reported_cp)
+    def receive_charging_station_report(self, sender_id, peer_charging_station_table):
+      report_type = "charging_point_status"      
+      for peer_charging_station in peer_charging_station_table:
+          if peer_charging_station.available == False:              
+              msg_exists = False
+              for mq in self.message_queue:
+                  if mq['report_type'] == report_type and mq['charging_station_id'] == peer_charging_station.id:
+                    msg_exists = True
+                    # if the message was reported by a different sender, increase the consensus
+                    if mq['sender_id'] != sender_id:
+                      mq['consensus_count'] += 1                        
+              if not msg_exists:
+                now = self.model.time
+                self.message_queue.append({'sender_id': sender_id, 'occurred': now, 'report_type': report_type, 'charging_station_id': peer_charging_station.id, 'consensus_count': 1})
+                # automatically downgrade the sender trust level to 0.5, we are suspicious of the sender's report until we get a consensus from other agents
+                self.set_agent_trust(sender_id, 0.5)
+          else:
+            # has anyone reported earlier this Charging station as faulty? if so, we need to downgrade the robots trust level
+            for mq in self.message_queue:
+                now = self.model.time
+                if mq['report_type'] == report_type and mq['charging_station_id'] == peer_charging_station.id and now >= mq['occurred']:
+                    # we have a report that this Charging station is faulty, but the peer is reporting a newer report that it as working, so we need to downgrade the trust of the sender
+                    self.set_agent_trust(mq["sender_id"], 0)
 
+    def set_agent_trust(self, sender_id, new_trust_level):        
+        self.agent_trust_table[sender_id] = new_trust_level
+
+    def receive_trust_update(self, sender_id, peer_trust):
+        # Update our trust levels based on the peer's trust levels
+        for other_id, trust_level in peer_trust.items():
+            if other_id != self.unique_id:  # Don't update our own trust level
+              if trust_level < self.get_trust(other_id):
+                self.agent_trust_table[other_id] = max(0.0, min(1.0, trust_level))
+
+    def process_message_queue(self):
+        # Process messages in the queue and update trust levels
+        for message in self.message_queue:
+            sender_id = message['sender_id']
+            charging_station_id = message['charging_station_id']
+            consensus_count = message['consensus_count']            
+            # If we have received the same report from multiple agents, we can trust it
+            if consensus_count >= self.model.consensus_threshold:
+                print(f"Robot {self.unique_id} has received a consensus report that Charging station {charging_station_id} is faulty. Adjusting trust for sender {sender_id}.")
+                self.set_agent_trust(sender_id, 1)  # trust the original sender
+                charging_station = self.get_chargingstation_by_id(charging_station_id)
+                if charging_station is not None:
+                    charging_station.available = False
+                    print(f"Robot {self.unique_id} updated its belief that Charging station {charging_station_id} is faulty.")
+                    if self.destination == [charging_station.x,charging_station.y]:
+                        print(f"Robot {self.unique_id} is currently heading to Charging station {charging_station_id}, but it is reported as faulty. Re-evaluating destination.")
+                        self.find_closest_charging_station()  # re-evaluate destination
+                else:
+                    print("----------------------------- BUG 3 ---------------------------------")
+                    print(f"Cant find Charging station {charging_station_id} to mark as faulty.")
+                self.message_queue.remove(message)  # Remove the message after processing
 
 class StorageBinAgent(Agent):
     def __init__(self, model):
@@ -264,30 +392,66 @@ class StorageBinAgent(Agent):
 class CollectionBinAgent(Agent):
     def __init__(self, model):
         super().__init__(model)
+        self.agent_trust_table: dict[int, float] = {}  # neighbor unique_id -> trust score (0-1)
         self.inventory = []       # List to store objects
+        self.package_prep_counter = 0
+        self.package_prep_max = 6
+
+    def ready_for_package(self):
+        if self.package_prep_counter < self.package_prep_max:
+          self.package_prep_counter += 1
+          return False
+        return True
 
     def add_item(self, item):
+        self.package_prep_counter = 0
         self.inventory.append(item)
 
     def remove_item(self):
         if self.inventory:
             return self.inventory.pop()
         return None
+
     def inventory_count(self):
         return len(self.inventory)
 
-class ChargingPointAgent(Agent):
+    def get_trust(self, robot_id):
+        return self.agent_trust_table.setdefault(robot_id, 1)
+
+    def has_package_for_robot(self, robot_id):        
+        if self.get_trust(robot_id) < 1:
+          print("---------------------- NOT GIVING PACKAGE TO UNTRUSTED ROBOT -------------------------")
+          return False        
+        return True
+
+    def receive_trust_update(self, sender_id, robot_trust):
+        # Update our trust levels based on the peer's trust levels
+        for robot_id, trust_level in robot_trust.items():
+            if trust_level < self.get_trust(robot_id):
+              self.agent_trust_table[robot_id] = max(0.0, min(1.0, trust_level))        
+
+class ChargingStationAgent(Agent):
     def __init__(self, model):
         super().__init__(model)
-        self.inventory = []       # List to store objects
-
-    def add_item(self, item):
-        self.inventory.append(item)
+        self.health = 1.0          # health of the charging station (1.0 = fully functional, 0.0 = broken)
+        self.counter = 0
 
     def remove_item(self):
         if self.inventory:
             return self.inventory.pop()
         return None
+
+    def get_charge(self):        
+        self.counter += 1
+        if self.counter >= 5 and self.unique_id == self.model.bad_charger_id:
+            self.health = 0.0
+            print(f"Charging station {self.unique_id} is now broken.")
+            return 0
+        print(f"Charging station {self.unique_id} providing charge. Current health: {self.health:.2f}")
+        return 1
+    
+    def get_health(self):
+        return self.health
 
 class PassiveAgent(Agent):
     def __init__(self, model):
