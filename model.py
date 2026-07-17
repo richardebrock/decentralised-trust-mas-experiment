@@ -50,7 +50,7 @@ class WarehouseModel(Model):
         self.failed_charger_visits = 0;
 
         # control variables for testing bad robot and bad charger behavior
-        self.consensus_threshold = 8
+        self.consensus_threshold = 4
         self.bad_robot_id = 9999
         self.bad_charger_id = 16
 

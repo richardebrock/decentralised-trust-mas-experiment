@@ -10,6 +10,12 @@ class ChargingStation:
   y: int
   available: bool = True
 
+@dataclass
+class TrustEntry:
+  id: str
+  level: float
+  consensus: int
+
 class RobotAgent(Agent):
     """
     A warehouse robot that:
@@ -44,7 +50,7 @@ class RobotAgent(Agent):
         self.docked_charger_agent = None
         self.charger_failed_count = 0
         self.charging_station_table = []
-        self.agent_trust_table: dict[int, float] = {}  # neighbor unique_id -> trust score (0-1)
+        self.agent_trust_table = []
         self.message_queue = []
         # report variables listed by the view
         self.charging_status_report = ""
@@ -64,14 +70,25 @@ class RobotAgent(Agent):
     def update_trust_report(self):
         # Update the trust report for display
         self.agent_trust_report = ""
-        for other_id, trust_level in self.agent_trust_table.items():
-            if trust_level < 0.5:
-                if len(self.agent_trust_report) > 0:
-                  self.agent_trust_report += ","
-                self.agent_trust_report += f"{other_id}"
+        for trust_entry in self.agent_trust_table:
+          if trust_entry.level < 1:
+            if len(self.agent_trust_report) > 0:
+              self.agent_trust_report += ","
+            self.agent_trust_report += f"{trust_entry.id}"
 
-    def get_trust(self, other_id):
-        return self.agent_trust_table.setdefault(other_id, 1)
+    def get_agent_trust_level(self, robot_id):
+        for trust_entry in self.agent_trust_table:
+          if trust_entry.id == robot_id:
+            return trust_entry.level
+        return 1
+
+    def set_agent_trust(self, agent_id, new_trust_level):
+        for trust_entry in self.agent_trust_table:
+          if trust_entry.id == agent_id:
+            trust_entry.level = new_trust_level
+            return
+        trust_entry = TrustEntry(agent_id,new_trust_level,1)
+        self.agent_trust_table.append(trust_entry)
 
     def set_home_location(self, home):
         self.home = home
@@ -325,55 +342,62 @@ class RobotAgent(Agent):
           if peer_charging_station.available == False:              
               msg_exists = False
               for mq in self.message_queue:
-                  if mq['report_type'] == report_type and mq['charging_station_id'] == peer_charging_station.id:
+                  if mq['report_type'] == report_type and mq['agent_id'] == peer_charging_station.id:
                     msg_exists = True
                     # if the message was reported by a different sender, increase the consensus
                     if mq['sender_id'] != sender_id:
                       mq['consensus_count'] += 1                        
               if not msg_exists:
                 now = self.model.time
-                self.message_queue.append({'sender_id': sender_id, 'occurred': now, 'report_type': report_type, 'charging_station_id': peer_charging_station.id, 'consensus_count': 1})
+                self.message_queue.append({'sender_id': sender_id, 'occurred': now, 'report_type': report_type, 'agent_id': peer_charging_station.id, 'consensus_count': 1})
                 # automatically downgrade the sender trust level to 0.5, we are suspicious of the sender's report until we get a consensus from other agents
-                self.set_agent_trust(sender_id, 0.5)
+                # self.set_agent_trust(sender_id, 0.5)
           else:
             # has anyone reported earlier this Charging station as faulty? if so, we need to downgrade the robots trust level
             for mq in self.message_queue:
                 now = self.model.time
-                if mq['report_type'] == report_type and mq['charging_station_id'] == peer_charging_station.id and now >= mq['occurred']:
+                if mq['report_type'] == report_type and mq['agent_id'] == peer_charging_station.id and now >= mq['occurred']:
                     # we have a report that this Charging station is faulty, but the peer is reporting a newer report that it as working, so we need to downgrade the trust of the sender
                     self.set_agent_trust(mq["sender_id"], 0)
 
-    def set_agent_trust(self, sender_id, new_trust_level):        
-        self.agent_trust_table[sender_id] = new_trust_level
-
-    def receive_trust_update(self, sender_id, peer_trust):
-        # Update our trust levels based on the peer's trust levels
-        for other_id, trust_level in peer_trust.items():
-            if other_id != self.unique_id:  # Don't update our own trust level
-              if trust_level < self.get_trust(other_id):
-                self.agent_trust_table[other_id] = max(0.0, min(1.0, trust_level))
+    def receive_trust_update(self, sender_id, peer_agent_trust_table):
+        report_type = "trust_level_report"
+        for peer_trust_entry in peer_agent_trust_table:
+          if peer_trust_entry.level < 1:
+              msg_exists = False
+              for mq in self.message_queue:
+                  if mq['report_type'] == report_type and mq['agent_id'] == peer_trust_entry.id:
+                    msg_exists = True
+                    # if the message was reported by a different sender, increase the consensus
+                    if mq['sender_id'] != sender_id:
+                      mq['consensus_count'] += 1                        
+              if not msg_exists:
+                now = self.model.time
+                self.message_queue.append({'sender_id': sender_id, 'occurred': now, 'report_type': report_type, 'agent_id': peer_trust_entry.id, 'consensus_count': 1})
 
     def process_message_queue(self):
         # Process messages in the queue and update trust levels
         for message in self.message_queue:
             sender_id = message['sender_id']
-            charging_station_id = message['charging_station_id']
-            consensus_count = message['consensus_count']            
+            agent_id = message['agent_id']
+            consensus_count = message['consensus_count']
+            message_type = message['report_type']
             # If we have received the same report from multiple agents, we can trust it
             if consensus_count >= self.model.consensus_threshold:
-                print(f"Robot {self.unique_id} has received a consensus report that Charging station {charging_station_id} is faulty. Adjusting trust for sender {sender_id}.")
-                self.set_agent_trust(sender_id, 1)  # trust the original sender
-                charging_station = self.get_chargingstation_by_id(charging_station_id)
-                if charging_station is not None:
-                    charging_station.available = False
-                    print(f"Robot {self.unique_id} updated its belief that Charging station {charging_station_id} is faulty.")
-                    if self.destination == [charging_station.x,charging_station.y]:
-                        print(f"Robot {self.unique_id} is currently heading to Charging station {charging_station_id}, but it is reported as faulty. Re-evaluating destination.")
-                        self.find_closest_charging_station()  # re-evaluate destination
-                else:
-                    print("----------------------------- BUG 3 ---------------------------------")
-                    print(f"Cant find Charging station {charging_station_id} to mark as faulty.")
-                self.message_queue.remove(message)  # Remove the message after processing
+                if message_type == 'charging_point_status':
+                  print(f"Robot {self.unique_id} has received a consensus report that Charging station {agent_id} is faulty. Adjusting trust for sender {sender_id}.")
+                  self.set_agent_trust(sender_id, 1)  # trust the original sender
+                  charging_station = self.get_chargingstation_by_id(agent_id)
+                  if charging_station is not None:
+                      charging_station.available = False
+                      print(f"Robot {self.unique_id} updated its belief that Charging station {agent_id} is faulty.")
+                      if self.destination == [charging_station.x,charging_station.y]:
+                          print(f"Robot {self.unique_id} is currently heading to Charging station {agent_id}, but it is reported as faulty. Re-evaluating destination.")
+                          self.find_closest_charging_station()  # re-evaluate destination
+                if message_type == 'trust_level_report':
+                    print(f"Robot {self.unique_id} has received a consensus report that Robot Agent {agent_id} is untrustworthy. Adjusting trust for robot agent.")
+                    self.set_agent_trust(agent_id, 0)
+                self.message_queue.remove(message)  # Remove the message after processing                  
 
 class StorageBinAgent(Agent):
     def __init__(self, model):
@@ -392,7 +416,7 @@ class StorageBinAgent(Agent):
 class CollectionBinAgent(Agent):
     def __init__(self, model):
         super().__init__(model)
-        self.agent_trust_table: dict[int, float] = {}  # neighbor unique_id -> trust score (0-1)
+        self.agent_trust_table = []
         self.inventory = []       # List to store objects
         self.package_prep_counter = 0
         self.package_prep_max = 6
@@ -415,20 +439,31 @@ class CollectionBinAgent(Agent):
     def inventory_count(self):
         return len(self.inventory)
 
-    def get_trust(self, robot_id):
-        return self.agent_trust_table.setdefault(robot_id, 1)
+    def get_agent_trust_level(self, robot_id):
+        for trust_entry in self.agent_trust_table:
+          if trust_entry.id == robot_id:
+            return trust_entry.level
+        return 1
+
+    def set_agent_trust(self, agent_id, new_trust_level):
+        for trust_entry in self.agent_trust_table:
+          if trust_entry.id == agent_id:
+            trust_entry.level = new_trust_level
+            return
+        trust_entry = TrustEntry(agent_id,new_trust_level,1)
+        self.agent_trust_table.append(trust_entry)
 
     def has_package_for_robot(self, robot_id):        
-        if self.get_trust(robot_id) < 1:
+        if self.get_agent_trust_level(robot_id) < 1:
           print("---------------------- NOT GIVING PACKAGE TO UNTRUSTED ROBOT -------------------------")
           return False        
         return True
 
-    def receive_trust_update(self, sender_id, robot_trust):
+    def receive_trust_update(self, sender_id, peer_agent_trust_table):
         # Update our trust levels based on the peer's trust levels
-        for robot_id, trust_level in robot_trust.items():
-            if trust_level < self.get_trust(robot_id):
-              self.agent_trust_table[robot_id] = max(0.0, min(1.0, trust_level))        
+        for peer_trust_entry in peer_agent_trust_table:
+          if peer_trust_entry.level < self.get_agent_trust_level(peer_trust_entry.id):
+            self.set_agent_trust(peer_trust_entry.id, peer_trust_entry.level)
 
 class ChargingStationAgent(Agent):
     def __init__(self, model):
