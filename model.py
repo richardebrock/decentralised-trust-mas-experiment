@@ -7,28 +7,35 @@ from waybill import Waybill
 
 class WarehouseModel(Model):
 
-    def __init__(self, width=21, height=21, n_robots=12, n_packages=6, seed=None):
-        super().__init__(seed=seed)
+    def __init__(self, consensus_threshold=3, strikes_max=2, max_steps=1000, bad_robot=False, broken_charger=False, seed=None):
+        super().__init__(seed=seed)        
+        
+        print(f"Initialised with consensus_threshold={consensus_threshold}, strikes_max={strikes_max}, max_steps={max_steps}, bad_robot={bad_robot}, broken_charger={broken_charger}, seed={seed}")
 
-        print(f"Initializing WarehouseModel with width={width}, height={height}, n_robots={n_robots}, n_packages={n_packages}, seed={seed}")        
+        self.width  = 21
+        self.height = 21
+        self.package_count = 6
+        self.robot_count = 12
 
-        self.width  = width
-        self.height = height
-        self.grid   = MultiGrid(width, height, torus=False)
-        self.max_steps = 1000
+        self.grid   = MultiGrid(self.width, self.height, torus=False)
+        self._rng = random.Random(seed)
 
-        self._rng = random.Random(seed)        
+        self.consensus_threshold = consensus_threshold
+        self.strikes_max = strikes_max
+        self.max_steps = max_steps
+        self.bad_robot = bad_robot
+        self.broken_charger = broken_charger
 
-        cx  = width // 2
-        cy = height // 2
+        cx = self.width // 2
+        cy = self.height // 2
         
         self.home_points: list[tuple[int, int]] = []
         home_width = 5
         home_height = 5
         for yy in range(home_height):
           for xx in range(home_width):
-            x = (width - home_width) // 2 + xx
-            y = (height - home_height) // 2 + yy
+            x = (self.width - home_width) // 2 + xx
+            y = (self.height - home_height) // 2 + yy
             if (xx == 0 or xx == home_width-1) and (yy > 0 and yy < home_height - 1):
               self.home_points.append((x, y))
             elif (yy == 0 or yy == home_height-1) and (xx > 0 and xx < home_width - 1):
@@ -47,12 +54,7 @@ class WarehouseModel(Model):
 
         self.delivered_count  = 0
         self._pkg_id_counter  = 0
-        self.failed_charger_visits = 0;
-
-        # control variables for testing bad robot and bad charger behavior
-        self.consensus_threshold = 4
-        self.bad_robot_id = 9999
-        self.bad_charger_id = 16
+        self.failed_charger_visits = 0
 
         self.datacollector = DataCollector(
             model_reporters={"Delivered": "delivered_count", "Failed Charger Visits": "failed_charger_visits"},
@@ -65,8 +67,16 @@ class WarehouseModel(Model):
         self._place_storage_bins()
         self._place_collection_bins()
         self._place_charging_stations()
-        self._place_robots(n_robots)
-        #self._place_packages()        
+        self._place_robots(self.robot_count)      
+        
+        self.bad_robot_id = 0 #20
+        self.bad_charger_id = 0 #16
+        if self.bad_robot == True:
+          self.bad_robot_id = self.robots[0].unique_id
+          print(f"model: Bad robot id is {self.bad_robot_id}")
+        if self.broken_charger == True:
+          self.bad_charger_id = self.charging_points_agents[0].unique_id
+          print(f"model: Broken charger id is {self.bad_charger_id}")
 
     # ------------------------------------------------------------------
     # Setup helpers
@@ -89,9 +99,9 @@ class WarehouseModel(Model):
 
     def _place_robots(self, n):      
       # Place robots in the warehouse and assign roles and home positions (max 12 robot homes)
-      print(f"Placing {n} robots in the warehouse")
+      print(f"model: Placing {n} robots in the warehouse")
       for i in range(n):
-        print(f"Placing robot {i+1} of {n}")
+        print(f"model: Placing robot {i+1} of {n}")
         robot = RobotAgent(self)          # Mesa 3.x: auto-registered in self.agents
         pos   = self._random_empty_cell()
         self.grid.place_agent(robot, pos)
@@ -106,8 +116,7 @@ class WarehouseModel(Model):
           delivery_location = self._random_delivery_bin()
           waybill = Waybill(package_id=self._pkg_id_counter, pickup_location=self.collection_points[i], delivery_location=delivery_location)
           self.collection_bins[i].add_item(waybill)
-          self._pkg_id_counter += 1
-          print(f"Adding package to {self.collection_points[i]} with delivery to {delivery_location}")          
+          self._pkg_id_counter += 1          
 
     def _place_charging_stations(self):
         # Place charging stations in the warehouse (e.g., at fixed positions)
@@ -132,7 +141,7 @@ class WarehouseModel(Model):
     # Package lifecycle (called by robots)
     # ------------------------------------------------------------------
     def register_collection(self, package_id):
-        print(f"Package {package_id} collected.")        
+        print(f"model: Package {package_id} collected.")
 
     def register_delivery(self):
         self.delivered_count += 1
