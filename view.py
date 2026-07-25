@@ -81,6 +81,7 @@ def Page():
             "value": False,
             "label": "Broken charger",
         },
+        "trust_managed": {"type": "Checkbox", "value": False, "label": "Apply trust"},
     }
 
     model = WarehouseModel()

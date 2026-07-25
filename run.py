@@ -1,7 +1,9 @@
 import argparse
 import sys
 import os
+import csv
 import subprocess
+from importlib.metadata import version
 
 # Allow running from any directory
 sys.path.insert(0, os.path.dirname(__file__))
@@ -9,32 +11,62 @@ sys.path.insert(0, os.path.dirname(__file__))
 from model import WarehouseModel
 
 
-def run_headless(steps, consensus, strikes, badrobot, brokencharger, seed):
+def run_headless(
+    steps, consensus, strikes, badrobot, brokencharger, trustmanaged, seed
+):
     model = WarehouseModel(
         consensus_threshold=consensus,
         strikes_max=strikes,
         bad_robot=badrobot,
         broken_charger=brokencharger,
+        trust_managed=trustmanaged,
         seed=seed,
     )
 
-    print(f"\nWarehouse Simulation — Mesa 3.5.1")
-    print(f"Seed: {seed}\n")
-    print(f"{'Step':>6}  {'Delivered':>9}  {'Pending':>7}")
-    print("-" * 30)
+    mesa_version = version("mesa")
+    print("=" * 30)
+    print(f"\nWarehouse Simulation — Mesa {mesa_version}\n")
+    print("Parameters:")
+    print(f"steps: {steps}")
+    print(f"consensus: {consensus}")
+    print(f"max strikes: {strikes}")
+    print(f"bad robot: {badrobot}")
+    print(f"broken charger: {brokencharger}\n")
+    print(f"trust managed: {trustmanaged}\n")
 
+    print("-" * 30)
     for i in range(1, steps + 1):
-        model.step()        
-
+        model.step()
     print("-" * 30)
+    filename = "results.csv"
     print(f"Final: {model.delivered_count} packages delivered in {steps} steps.\n")
+    if badrobot == 1:
+        print(f"Containment: {model.containment_step}")
+        print(f"Falsely accused: {model.falsely_accused}")
+        print(f"False report believed: {model.false_report_accepted}")
+    file_exists = os.path.isfile(filename) and os.path.getsize(filename) > 0
+    # Open in append mode ('a')
+    with open(filename, mode="a", newline="", encoding="utf-8") as csv_file:
+        writer = csv.writer(csv_file)
+        # Write header if file is newly created / empty
+        if not file_exists:
+            writer.writerow(
+                ["steps","consensus","max_strikes","bad_robot","bad_charger", "trust_managed", "delivered_count", "containment_step", "falsely_accused", "false_report_accepted", "failed_charger_visits"]
+            )
+        # Append the current row
+        writer.writerow(
+            [steps, consensus, strikes, badrobot, brokencharger, trustmanaged, model.delivered_count, model.containment_step, model.falsely_accused, model.false_report_accepted, model.failed_charger_visits]
+        )
 
 
 # -----------------------------------------------------------------------
 # Entry point
 # -----------------------------------------------------------------------
 
-parser = argparse.ArgumentParser(description="Warehouse Robot Simulation (Mesa 3.5.1)")
+mesa_version = version("mesa")
+parser = argparse.ArgumentParser(
+    description=f"Warehouse Robot Simulation (Mesa {mesa_version})"
+)
 parser.add_argument(
     "--steps", type=int, default=50, help="Steps to simulate (default: 50)"
 )
@@ -51,14 +83,20 @@ parser.add_argument(
     "--brokencharger",
     type=int,
     default=0,
-    help="0 = no broken charger, 1 = broken charger",
+    help="0 = working, 1 = broken",
 )
-parser.add_argument("--seed", type=int, default=21644, help="Random seed (default: 21644)")
+parser.add_argument(
+    "--trustmanaged", type=int, default=0, help="0 = trust ignored, 1 = trust applied"
+)
+parser.add_argument(
+    "--seed", type=int, default=21644, help="Random seed (default: 21644)"
+)
 parser.add_argument("--viz", action="store_true", help="Launch Solara browser UI")
 
 args = parser.parse_args()
 
 if args.viz:
+    print(args)
     print("Launching Solara visualization...")
     try:
         subprocess.run(["solara", "run", "view.py"], check=True)
@@ -75,5 +113,6 @@ else:
         args.strikes,
         args.badrobot,
         args.brokencharger,
+        args.trustmanaged,
         args.seed,
     )

@@ -83,6 +83,8 @@ class RobotAgent(Agent):
             self.agent_trust_report += f"{trust_entry.id}:{trust_entry.strikes}"
 
     def is_agent_trusted(self, robot_id):
+        if self.model.trust_managed == False:
+            return True
         for trust_entry in self.agent_trust_table:
             if trust_entry.id == robot_id:
                 if trust_entry.strikes > self.model.strikes_max:
@@ -157,9 +159,6 @@ class RobotAgent(Agent):
         charge_station_debug_report = ""
         for cs in self.charging_station_table:
             charge_station_debug_report += f"({cs.x}, {cs.y}): {cs.actual_available}, "
-        print(
-            f"{self.unique_id} has the following charging stations available: {charge_station_debug_report}"
-        )
         # get a list of charging stations that are working
         available_charging_points = [
             cs for cs in self.charging_station_table if cs.actual_available
@@ -171,13 +170,13 @@ class RobotAgent(Agent):
                 key=lambda cs: abs(cs.x - self.pos[0]) + abs(cs.y - self.pos[1]),
             )
             print(
-                f"{self.unique_id} battery depleted. Going to charge at {nearest_charging_point.x},{nearest_charging_point.y}"
+                f"agent-{self.unique_id}: battery depleted. Going to charge at {nearest_charging_point.x},{nearest_charging_point.y}"
             )
             self.state = self.GOING_TO_CHARGE
             self.set_destination((nearest_charging_point.x, nearest_charging_point.y))
         else:
             print(
-                f"{self.unique_id} battery depleted. No usable Charging stations available. Robot is dead."
+                f"agent-{self.unique_id}: battery depleted. No usable Charging stations available. Robot is dead."
             )
             nearest_charging_point = None  # handle: no usable charger, all dead
 
@@ -189,7 +188,6 @@ class RobotAgent(Agent):
         prev_pos = self.pos
         if self.state == self.RESETTING:
             if self.pos != self.home:
-                print(f"{self.unique_id} is returning home to {self.home}.")
                 self._go_home()
             else:
                 # robot is home, let it do a hit test to find the neighbouring collection point
@@ -210,7 +208,7 @@ class RobotAgent(Agent):
                 > 0
             ):
                 print(
-                    f"{self.unique_id} is requesting a package at {self.collection_point_index}."
+                    f"agent-{self.unique_id}: is requesting a package at {self.collection_point_index}."
                 )
                 if self.model.collection_bins[
                     self.collection_point_index
@@ -220,6 +218,9 @@ class RobotAgent(Agent):
                     ].remove_item()
                     self.set_destination(self.waybill.delivery_location)
                     self.model.register_collection(self.waybill.package_id)
+                    print(
+                        f"agent-{self.unique_id}: deliver package to {self.waybill.delivery_location}."
+                    )
                     self.state = self.TO_DROP
 
         elif self.state == self.TO_DROP:
@@ -250,7 +251,7 @@ class RobotAgent(Agent):
                 if self._move_one_step() == False:
                     if self.distance_to(self.destination) < 2:
                         print(
-                            f"{self.unique_id} reached Charging station {self.destination}. Starting to charge."
+                            f"agent-{self.unique_id}: docked at charging station {self.destination}, start charge"
                         )
                         charging_point = self.get_chargingstation_by_position(
                             self.destination
@@ -275,7 +276,7 @@ class RobotAgent(Agent):
                         self.charger_failed_count += 1
                         self.model.failed_charger_visits += 1
                         print(
-                            f"{self.unique_id} found that the Charging station is broken. Looking for another charger."
+                            f"agent-{self.unique_id}: found that the Charging station is broken. Looking for another charger."
                         )
                         charging_station = self.get_chargingstation_by_id(
                             self.docked_charger_agent.unique_id
@@ -290,7 +291,7 @@ class RobotAgent(Agent):
                         self.docked_charger_agent.actual_timestamp = self.model.time
             else:
                 print(
-                    f"{self.unique_id} finished charging. Returning to previous task."
+                    f"agent-{self.unique_id}: finished charging. Returning to previous task."
                 )
                 self.docked_charger_agent = None
                 self.times_battery_charged += 1
@@ -307,7 +308,7 @@ class RobotAgent(Agent):
 
     def _drop_package(self):
         print(
-            f"{self.unique_id} at {self.pos} delivered package {self.waybill.package_id} to {self.waybill.delivery_location}."
+            f"agent-{self.unique_id}: at {self.pos} delivered package {self.waybill.package_id} to {self.waybill.delivery_location}."
         )
         self.model.register_delivery()
         self.waybill = None
@@ -363,10 +364,8 @@ class RobotAgent(Agent):
         # --------------- bad robot simulation, self report that the first Charging station is damaged
         if self.unique_id == self.model.bad_robot_id:
             self.charger_failed_count += 1
-            # print(f"{self.unique_id} is deciding that Charging station {self.charging_station_table[self.cindex]} is damaged.")
             self.charging_station_table[self.cindex].actual_available = False
             self.charging_station_table[self.cindex].actual_timestamp = self.model.time
-            # self.charging_station_table[self.cindex].consensus_reporters.append(self.model.bad_robot_id)
 
         # --------------- end bad robot simulation end
 
@@ -431,13 +430,18 @@ class RobotAgent(Agent):
                                 self.update_agent_trust(agent_id, True)
                             charging_station.has_pending_report = False
                             charging_station.pending_reporter_id = 0
+                            # accept what has been said
                             charging_station.actual_available = False
                             charging_station.actual_timestamp = (
                                 peer_charging_station.actual_timestamp
                             )
                             charging_station.consensus_reporters = []
+                            if self.model.bad_robot == 1:
+                                self.model.false_report_accepted += 1
                     else:
-                        print(f"distrust {charging_station.pending_reporter_id}")
+                        print(
+                            f"agent-{self.unique_id}: distrust {charging_station.pending_reporter_id}"
+                        )
                         self.update_agent_trust(
                             charging_station.pending_reporter_id, False
                         )
@@ -507,11 +511,13 @@ class CollectionBinAgent(Agent):
         super().__init__(model)
         self.agent_trust_table = []
         self.inventory = []  # List to store objects
-        self.package_prep_counter = 0
+        self.package_prep_counter = 6
         self.package_prep_max = 6
         self.agent_trust_report = ""
 
     def update_trust_report(self):
+        if self.model.trust_managed == False:
+            return
         self.agent_trust_report = ""
         for trust_entry in self.agent_trust_table:
             if trust_entry.strikes > self.model.strikes_max:
@@ -546,7 +552,7 @@ class CollectionBinAgent(Agent):
     def has_package_for_robot(self, robot_id):
         for trust_entry in self.agent_trust_table:
             if trust_entry.id == robot_id:
-                if trust_entry.strikes < self.model.strikes_max:
+                if trust_entry.strikes < self.model.strikes_max or self.model.trust_managed == False:
                     return True
                 return False
         return True
