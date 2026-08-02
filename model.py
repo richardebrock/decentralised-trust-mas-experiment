@@ -21,15 +21,14 @@ class WarehouseModel(Model):
         max_steps=1000,
         bad_robot=False,
         broken_charger=False,
-        trust_managed=True,
         seed=None,
     ):
         super().__init__(rng=seed)
 
         print(
-            f"Initialised with consensus_threshold={consensus_threshold}, strikes_max={strikes_max}, max_steps={max_steps}, bad_robot={bad_robot}, broken_charger={broken_charger}, trust_managed={trust_managed}, seed={seed}"
+            f"Initialised with consensus_threshold={consensus_threshold}, strikes_max={strikes_max}, max_steps={max_steps}, bad_robot={bad_robot}, broken_charger={broken_charger}, seed={seed}"
         )
-        
+
         self.width = 21
         self.height = 21
 
@@ -41,7 +40,6 @@ class WarehouseModel(Model):
         self.max_steps = max_steps
         self.bad_robot = bad_robot
         self.broken_charger = broken_charger
-        self.trust_managed = trust_managed
 
         cx = self.width // 2
         cy = self.height // 2
@@ -195,14 +193,16 @@ class WarehouseModel(Model):
     def step(self):
         if self.steps >= self.max_steps:
             untrusted_list = set()
-            for robot in self.robots:
-                for entry in robot.agent_trust_table:
-                    if (
-                        entry.id != self.bad_robot_id
-                        and entry.strikes > self.strikes_max
-                    ):
-                        untrusted_list.add(entry.id)
-            self.falsely_accused = len(untrusted_list)
+            self.falsely_accused = 0
+            if self.strikes_max > 0:
+                for robot in self.robots:
+                    for entry in robot.agent_trust_table:
+                        if (
+                            entry.id != self.bad_robot_id
+                            and entry.strikes > self.strikes_max
+                        ):
+                            untrusted_list.add(entry.id)
+                self.falsely_accused = len(untrusted_list)
             self.running = False
             print("Maximum steps reached. Stopping the simulation.")
             return

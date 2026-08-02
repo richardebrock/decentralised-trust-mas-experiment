@@ -12,15 +12,14 @@ from model import WarehouseModel
 
 
 def run_headless(
-    steps, consensus, strikes, badrobot, brokencharger, trustmanaged, seed
+    steps, consensus, strikes, badrobot, brokencharger, seed, csvfilename
 ):
     model = WarehouseModel(
         consensus_threshold=consensus,
         strikes_max=strikes,
         bad_robot=badrobot,
         broken_charger=brokencharger,
-        trust_managed=trustmanaged,
-        seed=seed,
+        seed=seed
     )
 
     mesa_version = version("mesa")
@@ -32,18 +31,20 @@ def run_headless(
     print(f"max strikes: {strikes}")
     print(f"bad robot: {badrobot}")
     print(f"broken charger: {brokencharger}\n")
-    print(f"trust managed: {trustmanaged}\n")
+    print(f"csvfilename: {csvfilename}")
 
     print("-" * 30)
     for i in range(1, steps + 1):
         model.step()
-    print("-" * 30)
-    filename = "results.csv"
+    print("-" * 30)    
     print(f"Final: {model.delivered_count} packages delivered in {steps} steps.\n")
     if badrobot == 1:
         print(f"Containment: {model.containment_step}")
         print(f"Falsely accused: {model.falsely_accused}")
         print(f"False report believed: {model.false_report_accepted}")
+    output_dir = "output"
+    filename = os.path.join(output_dir, csvfilename)
+    os.makedirs(output_dir, exist_ok=True)        
     file_exists = os.path.isfile(filename) and os.path.getsize(filename) > 0
     # Open in append mode ('a')
     with open(filename, mode="a", newline="", encoding="utf-8") as csv_file:
@@ -51,11 +52,11 @@ def run_headless(
         # Write header if file is newly created / empty
         if not file_exists:
             writer.writerow(
-                ["steps","consensus","max_strikes","bad_robot","bad_charger", "trust_managed", "delivered_count", "containment_step", "falsely_accused", "false_report_accepted", "failed_charger_visits"]
+                ["steps","consensus","max_strikes","bad_robot","bad_charger", "delivered_count", "containment_step", "falsely_accused", "false_report_accepted", "failed_charger_visits"]
             )
         # Append the current row
         writer.writerow(
-            [steps, consensus, strikes, badrobot, brokencharger, trustmanaged, model.delivered_count, model.containment_step, model.falsely_accused, model.false_report_accepted, model.failed_charger_visits]
+            [steps, consensus, strikes, badrobot, brokencharger, model.delivered_count, model.containment_step, model.falsely_accused, model.false_report_accepted, model.failed_charger_visits]
         )
 
 
@@ -86,10 +87,10 @@ parser.add_argument(
     help="0 = working, 1 = broken",
 )
 parser.add_argument(
-    "--trustmanaged", type=int, default=0, help="0 = trust ignored, 1 = trust applied"
+    "--seed", type=int, default=21644, help="Random seed (default: 21644)"
 )
 parser.add_argument(
-    "--seed", type=int, default=21644, help="Random seed (default: 21644)"
+    "--csvfilename", type=str, default="results.csv", help="Output file name for csv (headless only)"
 )
 parser.add_argument("--viz", action="store_true", help="Launch Solara browser UI")
 
@@ -113,6 +114,6 @@ else:
         args.strikes,
         args.badrobot,
         args.brokencharger,
-        args.trustmanaged,
         args.seed,
+        args.csvfilename
     )

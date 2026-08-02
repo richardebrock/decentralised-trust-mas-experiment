@@ -19,26 +19,26 @@ from importlib.metadata import version
 def agent_portrayal(agent):
     if isinstance(agent, RobotAgent):
         if agent.waybill != None:
-            return {"color": "#ff0000", "size": 30, "marker": "o"}
+            return {"color": "#F2A93B", "size": 30, "marker": "o", "edgecolors": "black", "linewidths": 1 }
         else:
-            return {"color": "#cccccc", "size": 30, "marker": "o"}
+            return {"color": "#DDDDDD", "size": 30, "marker": "o", "edgecolors": "black", "linewidths": 1}
 
     if isinstance(agent, StorageBinAgent):
-        return {"color": "#8e44ad", "size": 60, "marker": "s"}
+        return {"color": "#3378C5", "size": 60, "marker": "s", "edgecolors": "black", "linewidths": 0}
 
     if isinstance(agent, CollectionBinAgent):
         if len(agent.inventory) > 0:
-            return {"color": "#ff0000", "size": 60, "marker": "s"}
+            return {"color": "#F2A93B", "size": 60, "marker": "s", "edgecolors": "black", "linewidths": 1}
         else:
-            return {"color": "#cccccc", "size": 60, "marker": "s"}
+            return {"color": "#FFFFFF", "size": 60, "marker": "s", "edgecolors": "black", "linewidths": 1}
 
     if isinstance(agent, ChargingStationAgent):
         if agent.health > 0:
-            return {"color": "#f39c12", "size": 60, "marker": "s"}
-        return {"color": "#222222", "size": 60, "marker": "d"}
+            return {"color": "#2E7D32", "size": 80, "marker": "d", "edgecolors": "#2E7D32", "linewidths": 1}
+        return {"color": "#C62828", "size": 80, "marker": "d", "edgecolors": "#C62828", "linewidths": 1}
 
     if isinstance(agent, PassiveAgent):
-        return {"color": "#444444", "size": 60, "marker": "s"}
+        return {"color": "#444444", "size": 60, "marker": "s", "edgecolors": "black", "linewidths": 0}
 
 
 @solara.component
@@ -80,8 +80,7 @@ def Page():
             "type": "Checkbox",
             "value": False,
             "label": "Broken charger",
-        },
-        "trust_managed": {"type": "Checkbox", "value": False, "label": "Apply trust"},
+        }
     }
 
     model = WarehouseModel()

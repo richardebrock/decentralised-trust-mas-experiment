@@ -83,11 +83,11 @@ class RobotAgent(Agent):
             self.agent_trust_report += f"{trust_entry.id}:{trust_entry.strikes}"
 
     def is_agent_trusted(self, robot_id):
-        if self.model.trust_managed == False:
+        if self.model.strikes_max == 0:
             return True
         for trust_entry in self.agent_trust_table:
             if trust_entry.id == robot_id:
-                if trust_entry.strikes > self.model.strikes_max:
+                if trust_entry.strikes >= self.model.strikes_max:
                     return False
         return True
 
@@ -516,11 +516,9 @@ class CollectionBinAgent(Agent):
         self.agent_trust_report = ""
 
     def update_trust_report(self):
-        if self.model.trust_managed == False:
-            return
         self.agent_trust_report = ""
         for trust_entry in self.agent_trust_table:
-            if trust_entry.strikes > self.model.strikes_max:
+            if trust_entry.strikes >= self.model.strikes_max:
                 if len(self.agent_trust_report) > 0:
                     self.agent_trust_report += ","
                 self.agent_trust_report += f"{trust_entry.id}"
@@ -550,11 +548,12 @@ class CollectionBinAgent(Agent):
         return None
 
     def has_package_for_robot(self, robot_id):
+        if self.model.strikes_max == 0:
+            return True
         for trust_entry in self.agent_trust_table:
             if trust_entry.id == robot_id:
-                if trust_entry.strikes < self.model.strikes_max or self.model.trust_managed == False:
-                    return True
-                return False
+                if trust_entry.strikes >= self.model.strikes_max:
+                    return False
         return True
 
     def receive_trust_update(self, sender_id, peer_agent_trust_table):

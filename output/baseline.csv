@@ -1,0 +1,11 @@
+steps,consensus,max_strikes,bad_robot,bad_charger,delivered_count,containment_step,falsely_accused,false_report_accepted,failed_charger_visits
+1000,0,0,0,0,124,0,0,0,0
+1000,0,0,0,0,127,0,0,0,0
+1000,0,0,0,0,127,0,0,0,0
+1000,0,0,0,0,122,0,0,0,0
+1000,0,0,0,0,126,0,0,0,0
+1000,0,0,0,0,124,0,0,0,0
+1000,0,0,0,0,125,0,0,0,0
+1000,0,0,0,0,122,0,0,0,0
+1000,0,0,0,0,123,0,0,0,0
+1000,0,0,0,0,132,0,0,0,0
