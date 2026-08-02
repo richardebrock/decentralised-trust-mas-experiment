@@ -11,8 +11,8 @@ rows = cur.fetchall()
 
 containment_steps = [row[0] for row in rows]
 
-contained = [c for c in containment_steps if c > 0]
-not_contained_count = len(containment_steps) - len(contained)
+contained = [c for c in containment_steps if c > 0]        # used for the right panel (speed)
+not_contained_count = len(containment_steps) - len(contained)  # used for the left panel (counts)
 contained_count = len(contained)
 
 # --- Build the two-panel figure ---

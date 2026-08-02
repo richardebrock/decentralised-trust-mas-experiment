@@ -1,7 +1,9 @@
 python generate_consensus_effect_graph.py
 python generate_containment_graph.py
+python generate_containment_vs_false_accusations.py
+python generate_delivery_graph_baseline.py
 python generate_delivery_graph_bad_robot.py
 python generate_delivery_graph_broken-charger.py
+python generate_failed_charger_visits_vs_delivery.py
 python generate_failed_charger_visits.py
-python generate_false_report_graphs.py
 python generate_optimal_tradeoff.py

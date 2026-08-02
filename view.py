@@ -19,26 +19,74 @@ from importlib.metadata import version
 def agent_portrayal(agent):
     if isinstance(agent, RobotAgent):
         if agent.waybill != None:
-            return {"color": "#F2A93B", "size": 30, "marker": "o", "edgecolors": "black", "linewidths": 1 }
+            return {
+                "color": "#F2A93B",
+                "size": 30,
+                "marker": "o",
+                "edgecolors": "black",
+                "linewidths": 1,
+            }
         else:
-            return {"color": "#DDDDDD", "size": 30, "marker": "o", "edgecolors": "black", "linewidths": 1}
+            return {
+                "color": "#DDDDDD",
+                "size": 30,
+                "marker": "o",
+                "edgecolors": "black",
+                "linewidths": 1,
+            }
 
     if isinstance(agent, StorageBinAgent):
-        return {"color": "#3378C5", "size": 60, "marker": "s", "edgecolors": "black", "linewidths": 0}
+        return {
+            "color": "#3378C5",
+            "size": 60,
+            "marker": "s",
+            "edgecolors": "black",
+            "linewidths": 0,
+        }
 
     if isinstance(agent, CollectionBinAgent):
         if len(agent.inventory) > 0:
-            return {"color": "#F2A93B", "size": 60, "marker": "s", "edgecolors": "black", "linewidths": 1}
+            return {
+                "color": "#F2A93B",
+                "size": 60,
+                "marker": "s",
+                "edgecolors": "black",
+                "linewidths": 1,
+            }
         else:
-            return {"color": "#FFFFFF", "size": 60, "marker": "s", "edgecolors": "black", "linewidths": 1}
+            return {
+                "color": "#FFFFFF",
+                "size": 60,
+                "marker": "s",
+                "edgecolors": "black",
+                "linewidths": 1,
+            }
 
     if isinstance(agent, ChargingStationAgent):
         if agent.health > 0:
-            return {"color": "#2E7D32", "size": 80, "marker": "d", "edgecolors": "#2E7D32", "linewidths": 1}
-        return {"color": "#C62828", "size": 80, "marker": "d", "edgecolors": "#C62828", "linewidths": 1}
+            return {
+                "color": "#2E7D32",
+                "size": 80,
+                "marker": "d",
+                "edgecolors": "#2E7D32",
+                "linewidths": 1,
+            }
+        return {
+            "color": "#C62828",
+            "size": 80,
+            "marker": "d",
+            "edgecolors": "#C62828",
+            "linewidths": 1,
+        }
 
     if isinstance(agent, PassiveAgent):
-        return {"color": "#444444", "size": 60, "marker": "s", "edgecolors": "black", "linewidths": 0}
+        return {
+            "color": "#444444",
+            "size": 60,
+            "marker": "s",
+            "edgecolors": "black",
+            "linewidths": 0,
+        }
 
 
 @solara.component
@@ -72,7 +120,7 @@ def Page():
         },
         "seed": {
             "type": "InputText",
-            "value": 21644,
+            "value": 21640,
             "label": "Random Seed",
         },
         "bad_robot": {"type": "Checkbox", "value": False, "label": "Bad robot"},
@@ -80,17 +128,17 @@ def Page():
             "type": "Checkbox",
             "value": False,
             "label": "Broken charger",
-        }
+        },
     }
 
     model = WarehouseModel()
     space = make_space_component(agent_portrayal)
-    chart = make_plot_component("Delivered")
+    chart1 = make_plot_component("Delivered")
     chart2 = make_plot_component("Failed Charger Visits")
     viz = SolaraViz(
         model,
         model_params=model_params,
-        components=[space, chart, chart2, AgentStatusPanel, StatisticsPanel],
+        components=[space, AgentStatusPanel, chart1, chart2, StatisticsPanel],
         name="Warehouse Robot Simulation",
     )
     viz  # noqa — SolaraViz serves itself when run via `solara run`
@@ -101,7 +149,7 @@ def Page():
 @solara.component
 def StatisticsPanel(model):
     update_counter.get()  # triggers a re-render on every model.step()
-    table = f"<table><tr><td>Deliveries:</td><td>{model.delivered_count}</td></tr><tr><td>Failed charges:</td><td>{model.failed_charger_visits}</td></tr></table>"
+    table = f"<table style='margin-top:20px'><tr><td>Deliveries:</td><td>{model.delivered_count}</td></tr><tr><td>Failed charges:</td><td>{model.failed_charger_visits}</td></tr><tr><td>Falsely accused:</td><td>{model.falsely_accused}</td></tr></table>"
     solara.Markdown(table)
 
 
@@ -116,8 +164,7 @@ def AgentStatusPanel(model):
             rows += f"<tr>"
             rows += f"<td>{agent.unique_id}</td>"
             rows += f"<td>{getattr(agent, 'battery_charge', '-')} </td>"
-            rows += f"<td>{agent.pos} </td>"
-            rows += f"<td>{getattr(agent, 'times_battery_charged', '-')}</td>"
+            rows += f"<td>{agent.pos} </td>"            
             rows += f"<td>{getattr(agent, 'charger_failed_count', '-')}</td>"
             rows += f"<td>{getattr(agent, 'packages_delivered', '-')} </td>"
             rows += f"<td>{getattr(agent, 'charging_status_report', '-')} </td>"
@@ -125,11 +172,10 @@ def AgentStatusPanel(model):
             rows += f"<td>{getattr(agent, 'state', '-')} </td>"
             rows += f"</tr>"
 
-    table = f"<br><br><table><tr>"
+    table = f"<table><tr>"
     table += f"<td><b>ID</b></td>"
     table += f"<td><b>Battery</b></td>"
     table += f"<td><b>Position</b></td>"
-    table += f"<td><b>Charged</b></td>"
     table += f"<td><b>Failed</b></td>"
     table += f"<td><b>Delivered</b></td>"
     table += f"<td><b>Chargers</b></td>"
@@ -137,24 +183,6 @@ def AgentStatusPanel(model):
     table += f"<td><b>Status</b></td>"
     table += f"</tr>"
     table += f"{rows}"
-    table += f"</table>"
-
-    collection_rows = ""
-    for agent in model.agents:
-        if isinstance(agent, CollectionBinAgent):
-            agent.update_trust_report()
-            collection_rows += f"<tr>"
-            collection_rows += f"<td>{agent.unique_id}</td>"
-            collection_rows += f"<td>{agent.pos} </td>"
-            collection_rows += f"<td>{getattr(agent, 'agent_trust_report', '-')}</td>"
-            collection_rows += f"</tr>"
-
-    table += "<br><br><table><tr>"
-    table += f"<td><b>ID</b></td>"
-    table += f"<td><b>Position</b></td>"
-    table += f"<td><b>Untrusted Robots</b></td>"
-    table += f"</tr>"
-    table += f"{collection_rows}"
-    table += f"</table>"
+    table += f"</table>"    
 
     solara.Markdown(table)

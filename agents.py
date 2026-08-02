@@ -49,7 +49,7 @@ class RobotAgent(Agent):
         self.previous_destination = None  # To remember the destination before charging
         self.collection_point_index = 0
         self.max_battery_charge = 20
-        self.battery_charge = random.randrange(5, self.max_battery_charge)
+        self.battery_charge = self.max_battery_charge
         self.previous_state = None  # To remember the state before charging
         self.previous_path = []  # To remember the path before charging
         self.packages_delivered = 0
@@ -80,7 +80,8 @@ class RobotAgent(Agent):
         for trust_entry in self.agent_trust_table:
             if len(self.agent_trust_report) > 0:
                 self.agent_trust_report += ","
-            self.agent_trust_report += f"{trust_entry.id}:{trust_entry.strikes}"
+            color = "red" if trust_entry.strikes >= self.model.strikes_max else "black"
+            self.agent_trust_report += f"{trust_entry.id}:<font color='{color}'>{trust_entry.strikes}</font>"
 
     def is_agent_trusted(self, robot_id):
         if self.model.strikes_max == 0:
@@ -363,7 +364,6 @@ class RobotAgent(Agent):
     def socialise(self):
         # --------------- bad robot simulation, self report that the first Charging station is damaged
         if self.unique_id == self.model.bad_robot_id:
-            self.charger_failed_count += 1
             self.charging_station_table[self.cindex].actual_available = False
             self.charging_station_table[self.cindex].actual_timestamp = self.model.time
 

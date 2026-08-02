@@ -27,6 +27,7 @@ def run_headless(
     print(f"\nWarehouse Simulation — Mesa {mesa_version}\n")
     print("Parameters:")
     print(f"steps: {steps}")
+    print(f"seed: {seed}")
     print(f"consensus: {consensus}")
     print(f"max strikes: {strikes}")
     print(f"bad robot: {badrobot}")
@@ -52,11 +53,11 @@ def run_headless(
         # Write header if file is newly created / empty
         if not file_exists:
             writer.writerow(
-                ["steps","consensus","max_strikes","bad_robot","bad_charger", "delivered_count", "containment_step", "falsely_accused", "false_report_accepted", "failed_charger_visits"]
+                ["steps","seed","consensus","max_strikes","bad_robot","bad_charger", "delivered_count", "containment_step", "falsely_accused", "false_report_accepted", "failed_charger_visits"]
             )
         # Append the current row
         writer.writerow(
-            [steps, consensus, strikes, badrobot, brokencharger, model.delivered_count, model.containment_step, model.falsely_accused, model.false_report_accepted, model.failed_charger_visits]
+            [steps, seed, consensus, strikes, badrobot, brokencharger, model.delivered_count, model.containment_step, model.falsely_accused, model.false_report_accepted, model.failed_charger_visits]
         )
 
 

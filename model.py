@@ -191,18 +191,15 @@ class WarehouseModel(Model):
     # ------------------------------------------------------------------
 
     def step(self):
-        if self.steps >= self.max_steps:
-            untrusted_list = set()
-            self.falsely_accused = 0
-            if self.strikes_max > 0:
-                for robot in self.robots:
-                    for entry in robot.agent_trust_table:
-                        if (
-                            entry.id != self.bad_robot_id
-                            and entry.strikes > self.strikes_max
-                        ):
-                            untrusted_list.add(entry.id)
-                self.falsely_accused = len(untrusted_list)
+        untrusted_list = set()
+        if self.bad_robot:
+            for robot in self.robots:
+                for entry in robot.agent_trust_table:
+                    if entry.id != self.bad_robot_id:
+                        if entry.id not in untrusted_list:
+                          untrusted_list.add(entry.id)
+            self.falsely_accused = len(untrusted_list)
+        if self.steps >= self.max_steps:            
             self.running = False
             print("Maximum steps reached. Stopping the simulation.")
             return
