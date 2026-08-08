@@ -43,7 +43,7 @@ def run_headless(
         print(f"Containment: {model.containment_step}")
         print(f"Falsely accused: {model.falsely_accused}")
         print(f"False report believed: {model.false_report_accepted}")
-    output_dir = "output"
+    output_dir = "../output"
     filename = os.path.join(output_dir, csvfilename)
     os.makedirs(output_dir, exist_ok=True)        
     file_exists = os.path.isfile(filename) and os.path.getsize(filename) > 0
@@ -59,7 +59,22 @@ def run_headless(
         writer.writerow(
             [steps, seed, consensus, strikes, badrobot, brokencharger, model.delivered_count, model.containment_step, model.falsely_accused, model.false_report_accepted, model.failed_charger_visits]
         )
-
+    if model.bad_robot:
+        print(f"Containment occurred at step {model.containment_step}.")
+        filename = os.path.join(output_dir, f"containment_history.csv")
+        file_exists = os.path.isfile(filename) and os.path.getsize(filename) > 0
+        with open(filename, mode="a", newline="", encoding="utf-8") as csv_file:
+            writer = csv.writer(csv_file)
+            # Write header if file is newly created / empty
+            if not file_exists:
+                writer.writerow(
+                    ["seed","consensus","max_strikes","first_step","last_step"]
+                )
+            first_entry = model.containment_history[0] if model.containment_history else None
+            last_entry = model.containment_history[-1] if model.containment_history else None
+            first_step = first_entry[0] if first_entry else 0
+            last_step = last_entry[0] if last_entry else 0
+            writer.writerow([model._seed,model.consensus_threshold, model.strikes_max, first_step, last_step])
 
 # -----------------------------------------------------------------------
 # Entry point

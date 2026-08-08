@@ -1,1 +1,0 @@
-d:\tools\Windows\pstools\pskill python

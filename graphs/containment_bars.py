@@ -3,9 +3,10 @@ import os
 from collections import defaultdict
 import matplotlib.pyplot as plt
 
-DB_PATH = ".\\output\\bad_robot.sqlite"
+output_path = os.path.join("..\\output", "containment_bars.png")
+database_path = os.path.join("..\\output", "bad_robot.sqlite")
 
-conn = sqlite3.connect(DB_PATH)
+conn = sqlite3.connect(database_path)
 cur = conn.cursor()
 
 sql = "select consensus, max_strikes, containment_step, falsely_accused from simrun where max_strikes > 0"
@@ -37,14 +38,14 @@ labels = [f"c={k[0]}\nms={k[1]}" for k in group_keys]
 
 # --- Build two side-by-side panels, each with its own independent axis ---
 
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(max(14, len(group_keys) * 1.2), 7))
+fig, (ax1) = plt.subplots(1, 1, figsize=(max(14, len(group_keys) * 1.2), 7))
 
 x = range(len(group_keys))
 width = 0.6
 
 # Plot containment step bars; None values (0 successes) are plotted as 0 height but annotated
 plot_vals = [v if v is not None else 0 for v in containment_step_means]
-bars1 = ax1.bar(list(x), plot_vals, width, color="indianred")
+bars1 = ax1.bar(list(x), plot_vals, width, color="#2E7D32")
 for i, (v, n) in enumerate(zip(containment_step_means, containment_step_ns)):
     if v is None:
         ax1.text(i, 2, "no\nsuccesses", ha="center", va="bottom", fontsize=8, color="black")
@@ -56,16 +57,8 @@ ax1.set_xlabel("Consensus / Max Strikes group")
 ax1.set_ylabel("Containment Step (mean, successful runs only)")
 ax1.set_title("Containment Step by Group")
 
-ax2.bar(list(x), falsely_accused_means, width, color="goldenrod")
-ax2.set_xticks(list(x))
-ax2.set_xticklabels(labels, rotation=45, ha="right")
-ax2.set_xlabel("Consensus / Max Strikes group")
-ax2.set_ylabel("Falsely Accused (mean, all runs)")
-ax2.set_title("Falsely Accused by Group")
-
 plt.tight_layout()
 
-output_path = os.path.join("output", "containment_vs_falsely_accused.png")
 plt.savefig(output_path)
 print(f"Saved graph to {output_path}")
 

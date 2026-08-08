@@ -1,4 +1,3 @@
-import random
 from mesa import Agent
 from astar import astar
 from dataclasses import dataclass, field
@@ -59,13 +58,12 @@ class RobotAgent(Agent):
         self.charging_station_table = []
         self.agent_trust_table = []
         self.message_queue = []
-        self.social_history = []
-        # report variables listed by the view
-        self.charging_status_report = ""
-        self.agent_trust_report = ""
-
+        self.social_history = []        
         self.counter = 0
         self.cindex = 0
+        # reporting listed in the view
+        self.charging_status_report = ""
+        self.agent_trust_report = ""
 
     def update_charger_report(self):
         # Update the charger status report for display
@@ -170,15 +168,12 @@ class RobotAgent(Agent):
                 available_charging_points,
                 key=lambda cs: abs(cs.x - self.pos[0]) + abs(cs.y - self.pos[1]),
             )
-            print(
-                f"agent-{self.unique_id}: battery depleted. Going to charge at {nearest_charging_point.x},{nearest_charging_point.y}"
-            )
             self.state = self.GOING_TO_CHARGE
             self.set_destination((nearest_charging_point.x, nearest_charging_point.y))
         else:
-            print(
-                f"agent-{self.unique_id}: battery depleted. No usable Charging stations available. Robot is dead."
-            )
+            # print(
+            #     f"agent-{self.unique_id}: battery depleted. No usable Charging stations available. Robot is dead."
+            # )
             nearest_charging_point = None  # handle: no usable charger, all dead
 
     # ------------------------------------------------------------------
@@ -208,9 +203,9 @@ class RobotAgent(Agent):
                 ].inventory_count()
                 > 0
             ):
-                print(
-                    f"agent-{self.unique_id}: is requesting a package at {self.collection_point_index}."
-                )
+                # print(
+                #     f"agent-{self.unique_id}: is requesting a package at {self.collection_point_index}."
+                # )
                 if self.model.collection_bins[
                     self.collection_point_index
                 ].has_package_for_robot(self.unique_id):
@@ -219,9 +214,9 @@ class RobotAgent(Agent):
                     ].remove_item()
                     self.set_destination(self.waybill.delivery_location)
                     self.model.register_collection(self.waybill.package_id)
-                    print(
-                        f"agent-{self.unique_id}: deliver package to {self.waybill.delivery_location}."
-                    )
+                    # print(
+                    #     f"agent-{self.unique_id}: deliver package to {self.waybill.delivery_location}."
+                    # )
                     self.state = self.TO_DROP
 
         elif self.state == self.TO_DROP:
@@ -251,9 +246,9 @@ class RobotAgent(Agent):
             if self.path:
                 if self._move_one_step() == False:
                     if self.distance_to(self.destination) < 2:
-                        print(
-                            f"agent-{self.unique_id}: docked at charging station {self.destination}, start charge"
-                        )
+                        # print(
+                        #     f"agent-{self.unique_id}: docked at charging station {self.destination}, start charge"
+                        # )
                         charging_point = self.get_chargingstation_by_position(
                             self.destination
                         )
@@ -276,9 +271,9 @@ class RobotAgent(Agent):
                     if charge_amount == 0:
                         self.charger_failed_count += 1
                         self.model.failed_charger_visits += 1
-                        print(
-                            f"agent-{self.unique_id}: found that the Charging station is broken. Looking for another charger."
-                        )
+                        # print(
+                        #     f"agent-{self.unique_id}: found that the Charging station is broken. Looking for another charger."
+                        # )
                         charging_station = self.get_chargingstation_by_id(
                             self.docked_charger_agent.unique_id
                         )
@@ -291,9 +286,9 @@ class RobotAgent(Agent):
                         self.docked_charger_agent.actual_available = True
                         self.docked_charger_agent.actual_timestamp = self.model.time
             else:
-                print(
-                    f"agent-{self.unique_id}: finished charging. Returning to previous task."
-                )
+                # print(
+                #     f"agent-{self.unique_id}: finished charging. Returning to previous task."
+                # )
                 self.docked_charger_agent = None
                 self.times_battery_charged += 1
                 self.state = self.previous_state
@@ -308,9 +303,9 @@ class RobotAgent(Agent):
     # ------------------------------------------------------------------
 
     def _drop_package(self):
-        print(
-            f"agent-{self.unique_id}: at {self.pos} delivered package {self.waybill.package_id} to {self.waybill.delivery_location}."
-        )
+        # print(
+        #     f"agent-{self.unique_id}: at {self.pos} delivered package {self.waybill.package_id} to {self.waybill.delivery_location}."
+        # )
         self.model.register_delivery()
         self.waybill = None
         self.packages_delivered += 1
@@ -421,7 +416,6 @@ class RobotAgent(Agent):
                     if peer_charging_station.actual_available == False:
                         if sender_id not in charging_station.consensus_reporters:
                             charging_station.consensus_reporters.append(sender_id)
-                            self.update_agent_trust(sender_id, False)
                         if (
                             len(charging_station.consensus_reporters)
                             > self.model.consensus_threshold
@@ -439,9 +433,9 @@ class RobotAgent(Agent):
                             if self.model.bad_robot == 1:
                                 self.model.false_report_accepted += 1
                     else:
-                        print(
-                            f"agent-{self.unique_id}: distrust {charging_station.pending_reporter_id}"
-                        )
+                        # print(
+                        #     f"agent-{self.unique_id}: distrust {charging_station.pending_reporter_id}"
+                        # )
                         self.update_agent_trust(
                             charging_station.pending_reporter_id, False
                         )
@@ -476,9 +470,13 @@ class RobotAgent(Agent):
                         charging_station.pending_reporter_id = sender_id
                         if sender_id not in charging_station.consensus_reporters:
                             charging_station.consensus_reporters.append(sender_id)
-                            self.update_agent_trust(sender_id, False)
 
     def receive_trust_update(self, sender_id, peer_agent_trust_table):
+        # print("------------------------------------")
+        # print("my trust table BEFORE:")
+        # print(self.agent_trust_table)
+        # print("incoming trust table:")
+        # print(peer_agent_trust_table)
         for peer_trust_entry in peer_agent_trust_table:
             if peer_trust_entry.strikes > 0:
                 trust_entry = self.get_trust_entry_by_id(peer_trust_entry.id)
@@ -489,8 +487,10 @@ class RobotAgent(Agent):
                     trust_entry = TrustEntry(
                         peer_trust_entry.id, peer_trust_entry.strikes
                     )
+                    # print(f"** adding new trust entry for {peer_trust_entry.id} with strikes {peer_trust_entry.strikes}")
                     self.agent_trust_table.append(trust_entry)
-
+        # print("my trust table AFTER:")
+        # print(self.agent_trust_table)
 
 class StorageBinAgent(Agent):
     def __init__(self, model):
@@ -511,9 +511,10 @@ class CollectionBinAgent(Agent):
         super().__init__(model)
         self.agent_trust_table = []
         self.inventory = []  # List to store objects
-        self.package_prep_counter = 6
-        self.package_prep_max = 6
+        self.package_prep_max = self.model._rng.randint(1, 10)  # Randomize initial package prep counter
+        self.package_prep_counter = 0
         self.agent_trust_report = ""
+        print(f"CollectionBinAgent-{self.unique_id}: package_prep_max={self.package_prep_max}")
 
     def update_trust_report(self):
         self.agent_trust_report = ""
@@ -531,7 +532,7 @@ class CollectionBinAgent(Agent):
 
     def add_item(self, item):
         self.package_prep_counter = 0
-        self.inventory.append(item)
+        self.inventory.append(item)        
 
     def remove_item(self):
         if self.inventory:

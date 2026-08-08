@@ -3,9 +3,10 @@ import os
 from collections import defaultdict
 import matplotlib.pyplot as plt
 
-DB_PATH = ".\\output\\broken_charger.sqlite"
+output_path = os.path.join("..\\output", "failed_charger_vs_delivered.png")
+database_path = os.path.join("..\\output", "broken_charger.sqlite")
 
-conn = sqlite3.connect(DB_PATH)
+conn = sqlite3.connect(database_path)
 cur = conn.cursor()
 
 sql = "select consensus, max_strikes, delivered_count, failed_charger_visits from simrun"
@@ -35,18 +36,18 @@ x = range(len(group_keys))
 width = 0.35
 
 bars1 = ax1.bar([i - width / 2 for i in x], delivered_means, width,
-                color="steelblue", label="Delivered Count (mean)")
+                color="#3378C5", label="Delivered Count (mean)")
 bars2 = ax2.bar([i + width / 2 for i in x], failed_charger_means, width,
-                color="indianred", label="Failed Charger Visits (mean)")
+                color="#C62828", label="Failed Charger Visits (mean)")
 
 ax1.set_xticks(list(x))
 ax1.set_xticklabels(labels, rotation=45, ha="right")
 ax1.set_xlabel("Consensus / Max Strikes group")
-ax1.set_ylabel("Delivered Count (mean)", color="steelblue")
-ax2.set_ylabel("Failed Charger Visits (mean)", color="indianred")
+ax1.set_ylabel("Delivered Count (mean)", color="#3378C5")
+ax2.set_ylabel("Failed Charger Visits (mean)", color="#C62828")
 
-ax1.tick_params(axis="y", labelcolor="steelblue")
-ax2.tick_params(axis="y", labelcolor="indianred")
+ax1.tick_params(axis="y", labelcolor="#3378C5")
+ax2.tick_params(axis="y", labelcolor="#C62828")
 
 ax1.set_title("Delivered Count vs Failed Charger Visits by Consensus / Max Strikes Group")
 
@@ -57,7 +58,6 @@ ax1.legend(lines1 + lines2, labels1 + labels2, loc="upper left")
 
 plt.tight_layout()
 
-output_path = os.path.join("output", "failed_charger_vs_delivered.png")
 plt.savefig(output_path)
 print(f"Saved graph to {output_path}")
 

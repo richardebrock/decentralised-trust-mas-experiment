@@ -2,7 +2,10 @@ import sqlite3
 import os
 import matplotlib.pyplot as plt
 
-conn = sqlite3.connect(".\\output\\baseline.sqlite")
+output_path = os.path.join("..\\output", "delivered_baseline.png")
+database_path = os.path.join("..\\output", "baseline.sqlite")
+
+conn = sqlite3.connect(database_path)
 cur = conn.cursor()
 
 sql = "select delivered_count from simrun"
@@ -28,7 +31,7 @@ print(standard_deviation)
 
 fig, ax = plt.subplots(figsize=(6, 6))
 ax.bar(["Baseline\n(c=0, ms=0)"], [delivered_mean], yerr=[standard_deviation],
-       capsize=6, color="steelblue")
+       capsize=6, color="#3378C5")
 
 ax.set_ylabel("Delivered Count")
 ax.set_title("Baseline Delivery Count\n(mean of 10 runs, no bad robot / broken charger)")
@@ -39,6 +42,5 @@ ax.legend()
 
 plt.tight_layout()
 
-output_path = os.path.join("output", "delivered_baseline.png")
 plt.savefig(output_path)
 print(f"Saved bar graph to {output_path}")

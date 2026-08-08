@@ -3,7 +3,10 @@ import os
 from collections import defaultdict
 import matplotlib.pyplot as plt
 
-conn = sqlite3.connect(".\\output\\broken_charger.sqlite")
+output_path = os.path.join("..\\output", "failed_charger_visits.png")
+database_path = os.path.join("..\\output", "broken_charger.sqlite")
+
+conn = sqlite3.connect(database_path)
 cur = conn.cursor()
 
 sql = "select consensus, max_strikes, failed_charger_visits from simrun"
@@ -35,7 +38,7 @@ fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6))
 box_data = [group_stats[key]["values"] for key in group_keys]
 box_labels = [f"c={key[0]}\nms={key[1]}" for key in group_keys]
 
-ax1.boxplot(box_data, patch_artist=True, boxprops=dict(facecolor="steelblue"))
+ax1.boxplot(box_data, patch_artist=True, boxprops=dict(facecolor="#3378C5"))
 ax1.set_xticklabels(box_labels, rotation=45, ha="right")
 ax1.set_ylabel("Failed Charger Visits")
 ax1.set_title("Failed Charger Visits by Consensus / Max Strikes")
@@ -64,7 +67,6 @@ ax2.legend()
 
 plt.tight_layout()
 
-output_path = os.path.join("output", "failed_charger_visits.png")
 plt.savefig(output_path)
 print(f"Saved graph to {output_path}")
 

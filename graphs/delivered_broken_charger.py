@@ -3,7 +3,10 @@ import sys
 import os
 import matplotlib.pyplot as plt
 
-conn = sqlite3.connect(".\\output\\bad_robot.sqlite")
+output_path = os.path.join("..\\output", "delivered_broken_charger.png")
+database_path = os.path.join("..\\output", "broken_charger.sqlite")
+
+conn = sqlite3.connect(database_path)
 cur = conn.cursor()
 
 index = 0
@@ -55,7 +58,7 @@ std_devs = [g["standard_deviation"] for g in groups]
 
 fig, ax = plt.subplots(figsize=(max(6, len(groups) * 0.8), 6))
 bar_positions = range(len(groups))
-ax.bar(bar_positions, means, yerr=std_devs, capsize=4, color="steelblue")
+ax.bar(bar_positions, means, yerr=std_devs, capsize=4, color="#3378C5")
 
 ax.set_xticks(list(bar_positions))
 ax.set_xticklabels(labels, rotation=45, ha="right")
@@ -65,6 +68,5 @@ ax.set_title("Delivered Mean by Consensus / Max Strikes")
 
 plt.tight_layout()
 
-output_path = os.path.join("output", "delivered_bad_robot.png")
 plt.savefig(output_path)
 print(f"Saved bar graph to {output_path}")

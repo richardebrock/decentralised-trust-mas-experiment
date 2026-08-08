@@ -20,14 +20,20 @@ import sqlite3
 import sys
 import os
 
-TABLE_NAME = "simrun"
+CONTAINMENT_TABLE_NAME = "containment"
+SIMRUN_TABLE_NAME = "simrun"
 
-# Column names, in the expected order, along with the SQLite type used
-# to store them. Everything is stored as INTEGER except 'consensus',
-# which may be a non-integer (e.g. a float or descriptive value) -- if you
-# know for certain it's numeric feel free to change this to INTEGER/REAL.
-COLUMNS = [
+CONTAINMENT_COLUMNS = [
+    ("seed", "INTEGER"),
+    ("consensus", "INTEGER"),
+    ("max_strikes", "INTEGER"),
+    ("first_step", "INTEGER"),
+    ("last_step", "INTEGER"),
+]
+
+SIMRUN_COLUMNS = [
     ("steps", "INTEGER"),
+    ("seed", "INTEGER"),
     ("consensus", "INTEGER"),
     ("max_strikes", "INTEGER"),
     ("bad_robot", "INTEGER"),
@@ -39,14 +45,11 @@ COLUMNS = [
     ("failed_charger_visits", "INTEGER")
 ]
 
-COLUMN_NAMES = [c[0] for c in COLUMNS]
-
-
-def create_table(conn):
-    """Create the simrun table if it doesn't already exist."""
-    columns_sql = ",\n    ".join(f"{name} {sqltype}" for name, sqltype in COLUMNS)
+def create_table(conn, table_name, columns):
+    """Create the containment table if it doesn't already exist."""
+    columns_sql = ",\n    ".join(f"{name} {sqltype}" for name, sqltype in columns)
     create_sql = f"""
-    CREATE TABLE IF NOT EXISTS {TABLE_NAME} (
+    CREATE TABLE IF NOT EXISTS {table_name} (
         {columns_sql}
     );
     """
@@ -54,16 +57,16 @@ def create_table(conn):
     conn.commit()
 
 
-def load_csv(conn, csv_path):
-    """Read the CSV file and insert each row into the simrun table."""
-    placeholders = ", ".join("?" for _ in COLUMN_NAMES)
-    insert_sql = f"INSERT INTO {TABLE_NAME} ({', '.join(COLUMN_NAMES)}) VALUES ({placeholders})"
+def load_csv(conn, csv_path, table_name, column_names):
+    """Read the CSV file and insert each row into the containment table."""
+    placeholders = ", ".join("?" for _ in column_names)
+    insert_sql = f"INSERT INTO {table_name} ({', '.join(column_names)}) VALUES ({placeholders})"
 
     with open(csv_path, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         rows_inserted = 0
         for row in reader:
-            values = [row[col] for col in COLUMN_NAMES]
+            values = [row[col] for col in column_names]
             conn.execute(insert_sql, values)
             rows_inserted += 1
 
@@ -71,23 +74,24 @@ def load_csv(conn, csv_path):
     return rows_inserted
 
 
-def import_csv(csv_path):    
+def import_csv(csv_path, table_name, columns):    
     csv_dir = os.path.dirname(csv_path)
     csv_basename = os.path.splitext(os.path.basename(csv_path))[0]
     db_path = os.path.join(csv_dir, csv_basename + ".sqlite")
     conn = sqlite3.connect(db_path)
     try:
-        create_table(conn)
-        rows_inserted = load_csv(conn, csv_path)
+        create_table(conn, table_name, columns)
+        rows_inserted = load_csv(conn, csv_path, table_name, [col[0] for col in columns])
         print(f"Successfully loaded {rows_inserted} row(s) into "
-              f"'{TABLE_NAME}' table in '{db_path}'.")
+              f"'{table_name}' table in '{db_path}'.")
     finally:
         conn.close()
 
 def main():
-  import_csv("output\\baseline.csv")
-  import_csv("output\\bad_robot.csv")
-  import_csv("output\\broken_charger.csv")
+  import_csv("..\\output\\containment_history.csv", CONTAINMENT_TABLE_NAME, CONTAINMENT_COLUMNS)
+  import_csv("..\\output\\baseline.csv", SIMRUN_TABLE_NAME, SIMRUN_COLUMNS)
+  import_csv("..\\output\\bad_robot.csv", SIMRUN_TABLE_NAME, SIMRUN_COLUMNS)
+  import_csv("..\\output\\broken_charger.csv", SIMRUN_TABLE_NAME, SIMRUN_COLUMNS)
 
 if __name__ == "__main__":
     main()
