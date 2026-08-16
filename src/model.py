@@ -42,7 +42,6 @@ class WarehouseModel(Model):
         self.broken_charger = broken_charger
         
         self.containment_history = []
-        self.untrusted_list = set()  # Track untrusted robots for containment history
 
         cx = self.width // 2
         cy = self.height // 2
@@ -120,6 +119,9 @@ class WarehouseModel(Model):
         self.bad_charger_id = 0
         if self.bad_robot == True:
             self.bad_robot_id = self._rng.choice(self.robots).unique_id
+            for robot in self.robots:
+                if robot.unique_id == self.bad_robot_id:
+                    robot.is_bad_robot = True
             print(f"model: Bad robot id is {self.bad_robot_id}")
         if self.broken_charger == True:
             self.bad_charger_id = self._rng.choice(self.charging_points_agents).unique_id
@@ -153,6 +155,7 @@ class WarehouseModel(Model):
             robot.set_home_location(self.home_points[i])
             robot.set_charging_station_table(self.charging_points_agents)
             self.robots.append(robot)
+        print(f"model: Placed {len(self.robots)} robots in the warehouse.")
 
     def _place_packages(self):
         collection_bin_count = len(self.collection_bins)
@@ -194,28 +197,34 @@ class WarehouseModel(Model):
     # Mesa lifecycle
     # ------------------------------------------------------------------
 
-    def step(self):
-        untrusted_list = set()
-        for robot in self.robots:
-            for entry in robot.agent_trust_table:
-                if entry.id != self.bad_robot_id:
-                    if entry.id not in untrusted_list:
-                      untrusted_list.add(entry.id)
-        self.falsely_accused = len(untrusted_list)
+    def step(self):        
         if self.steps >= self.max_steps:            
             self.running = False
+            untrusted_list = set()
+            for robot in self.robots:
+                for entry in robot.agent_trust_table:
+                    if entry.id != self.bad_robot_id:
+                        if entry.strikes >= self.strikes_max and len(entry.consensus_reporters) >= self.consensus_threshold:
+                          if entry.id not in untrusted_list:
+                            untrusted_list.add(entry.id)
+            self.falsely_accused = len(untrusted_list)
             # print("Maximum steps reached. Stopping the simulation.")
+            if self.containment_step == 0 and self.bad_robot_id is not None:
+                list_of_suspicious_robots = set()
+                for robot in self.robots:
+                    if robot.unique_id != self.bad_robot_id:
+                        print(f"Robot {robot.unique_id} trust table: {robot.agent_trust_table}")
+                
             return
         self.datacollector.collect(self)
-        if self.containment_step == 0:
-            isolation_count = 0
+        if self.containment_step == 0 and self.bad_robot_id is not None:
+            list_of_suspicious_robots = set()
             for robot in self.robots:
-                if robot.is_agent_trusted(self.bad_robot_id) == False:
-                    if robot.unique_id not in self.untrusted_list:
-                        self.untrusted_list.add(robot.unique_id)
+                if robot.unique_id != self.bad_robot_id and robot.is_agent_trusted(self.bad_robot_id) == False:
+                    if robot.unique_id not in list_of_suspicious_robots:
+                        list_of_suspicious_robots.add(robot.unique_id)
                         self.containment_history.append((self.steps, robot.unique_id))
-                    isolation_count += 1
-            if isolation_count == len(self.robots) - 1:
+            if len(list_of_suspicious_robots) == len(self.robots) - 1:
                 self.containment_step = self.steps
         self.agents.shuffle_do("step")
         self._place_packages()

@@ -3,8 +3,8 @@ import sys
 import os
 import matplotlib.pyplot as plt
 
-output_path = os.path.join("..\\output", "delivered_broken_charger.png")
-database_path = os.path.join("..\\output", "broken_charger.sqlite")
+output_path = os.path.join("..\\..\\output", "delivered_broken_charger.png")
+database_path = os.path.join("..\\..\\output", "broken_charger.sqlite")
 
 conn = sqlite3.connect(database_path)
 cur = conn.cursor()

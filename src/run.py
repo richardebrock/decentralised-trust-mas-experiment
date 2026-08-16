@@ -34,14 +34,13 @@ def run_headless(
     print(f"broken charger: {brokencharger}\n")
     print(f"csvfilename: {csvfilename}")
 
-    print("-" * 30)
     for i in range(1, steps + 1):
         model.step()
-    print("-" * 30)    
+    print("-" * 30)
     print(f"Final: {model.delivered_count} packages delivered in {steps} steps.\n")
+    print(f"Falsely accused: {model.falsely_accused}")
     if badrobot == 1:
-        print(f"Containment: {model.containment_step}")
-        print(f"Falsely accused: {model.falsely_accused}")
+        print(f"Containment: {model.containment_step}")        
         print(f"False report believed: {model.false_report_accepted}")
     output_dir = "../output"
     filename = os.path.join(output_dir, csvfilename)

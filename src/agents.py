@@ -2,7 +2,6 @@ from mesa import Agent
 from astar import astar
 from dataclasses import dataclass, field
 
-
 @dataclass
 class ChargingStation:
     id: str
@@ -14,13 +13,11 @@ class ChargingStation:
     pending_available: bool = True
     pending_reporter_id: int = 0
     consensus_reporters: list[str] = field(default_factory=list)
-
-
 @dataclass
 class TrustEntry:
     id: str
     strikes: int
-
+    consensus_reporters: list[str] = field(default_factory=list)
 
 class RobotAgent(Agent):
     """
@@ -58,9 +55,10 @@ class RobotAgent(Agent):
         self.charging_station_table = []
         self.agent_trust_table = []
         self.message_queue = []
-        self.social_history = []        
+        self.social_history = []
         self.counter = 0
         self.cindex = 0
+        self.is_bad_robot = False
         # reporting listed in the view
         self.charging_status_report = ""
         self.agent_trust_report = ""
@@ -79,14 +77,16 @@ class RobotAgent(Agent):
             if len(self.agent_trust_report) > 0:
                 self.agent_trust_report += ","
             color = "red" if trust_entry.strikes >= self.model.strikes_max else "black"
-            self.agent_trust_report += f"{trust_entry.id}:<font color='{color}'>{trust_entry.strikes}</font>"
+            self.agent_trust_report += (
+                f"{trust_entry.id}:<font color='{color}'>{trust_entry.strikes}</font>"
+            )
 
     def is_agent_trusted(self, robot_id):
         if self.model.strikes_max == 0:
             return True
         for trust_entry in self.agent_trust_table:
             if trust_entry.id == robot_id:
-                if trust_entry.strikes >= self.model.strikes_max:
+                if trust_entry.strikes >= self.model.strikes_max and len(trust_entry.consensus_reporters) > self.model.consensus_threshold:
                     return False
         return True
 
@@ -101,6 +101,7 @@ class RobotAgent(Agent):
                 return
         if trusted == False:
             trust_entry = TrustEntry(agent_id, 1)
+            trust_entry.consensus_reporters.append(self.unique_id)
             self.agent_trust_table.append(trust_entry)
 
     def get_trust_entry_by_id(self, agent_id):
@@ -171,9 +172,9 @@ class RobotAgent(Agent):
             self.state = self.GOING_TO_CHARGE
             self.set_destination((nearest_charging_point.x, nearest_charging_point.y))
         else:
-            # print(
-            #     f"agent-{self.unique_id}: battery depleted. No usable Charging stations available. Robot is dead."
-            # )
+            print(
+                f"agent-{self.unique_id}: battery depleted. No usable Charging stations available. Robot is dead."
+            )
             nearest_charging_point = None  # handle: no usable charger, all dead
 
     # ------------------------------------------------------------------
@@ -203,9 +204,9 @@ class RobotAgent(Agent):
                 ].inventory_count()
                 > 0
             ):
-                # print(
-                #     f"agent-{self.unique_id}: is requesting a package at {self.collection_point_index}."
-                # )
+                print(
+                    f"agent-{self.unique_id}: is requesting a package at {self.collection_point_index}."
+                )
                 if self.model.collection_bins[
                     self.collection_point_index
                 ].has_package_for_robot(self.unique_id):
@@ -214,9 +215,9 @@ class RobotAgent(Agent):
                     ].remove_item()
                     self.set_destination(self.waybill.delivery_location)
                     self.model.register_collection(self.waybill.package_id)
-                    # print(
-                    #     f"agent-{self.unique_id}: deliver package to {self.waybill.delivery_location}."
-                    # )
+                    print(
+                        f"agent-{self.unique_id}: deliver package to {self.waybill.delivery_location}."
+                    )
                     self.state = self.TO_DROP
 
         elif self.state == self.TO_DROP:
@@ -246,9 +247,9 @@ class RobotAgent(Agent):
             if self.path:
                 if self._move_one_step() == False:
                     if self.distance_to(self.destination) < 2:
-                        # print(
-                        #     f"agent-{self.unique_id}: docked at charging station {self.destination}, start charge"
-                        # )
+                        print(
+                            f"agent-{self.unique_id}: docked at charging station {self.destination}, start charge"
+                        )
                         charging_point = self.get_chargingstation_by_position(
                             self.destination
                         )
@@ -271,9 +272,9 @@ class RobotAgent(Agent):
                     if charge_amount == 0:
                         self.charger_failed_count += 1
                         self.model.failed_charger_visits += 1
-                        # print(
-                        #     f"agent-{self.unique_id}: found that the Charging station is broken. Looking for another charger."
-                        # )
+                        print(
+                            f"agent-{self.unique_id}: found that the Charging station is broken. Looking for another charger."
+                        )
                         charging_station = self.get_chargingstation_by_id(
                             self.docked_charger_agent.unique_id
                         )
@@ -286,9 +287,9 @@ class RobotAgent(Agent):
                         self.docked_charger_agent.actual_available = True
                         self.docked_charger_agent.actual_timestamp = self.model.time
             else:
-                # print(
-                #     f"agent-{self.unique_id}: finished charging. Returning to previous task."
-                # )
+                print(
+                    f"agent-{self.unique_id}: finished charging. Returning to previous task."
+                )
                 self.docked_charger_agent = None
                 self.times_battery_charged += 1
                 self.state = self.previous_state
@@ -303,9 +304,9 @@ class RobotAgent(Agent):
     # ------------------------------------------------------------------
 
     def _drop_package(self):
-        # print(
-        #     f"agent-{self.unique_id}: at {self.pos} delivered package {self.waybill.package_id} to {self.waybill.delivery_location}."
-        # )
+        print(
+            f"agent-{self.unique_id}: at {self.pos} delivered package {self.waybill.package_id} to {self.waybill.delivery_location}."
+        )
         self.model.register_delivery()
         self.waybill = None
         self.packages_delivered += 1
@@ -341,6 +342,7 @@ class RobotAgent(Agent):
             obstacles,
             start,
             goal,
+            rng=self.model._rng,  # pass the model's seeded RNG through
         )
         return path
 
@@ -357,14 +359,12 @@ class RobotAgent(Agent):
         return abs(self.pos[0] - pos[0]) + abs(self.pos[1] - pos[1])
 
     def socialise(self):
-        # --------------- bad robot simulation, self report that the first Charging station is damaged
+        # ----- bad robot simulation, self-report that the first Charging station is damaged
         if self.unique_id == self.model.bad_robot_id:
             self.charging_station_table[self.cindex].actual_available = False
             self.charging_station_table[self.cindex].actual_timestamp = self.model.time
+        # ----- end bad robot simulation end
 
-        # --------------- end bad robot simulation end
-
-        # we always share out charger status reports with our peers
         # look for adjacent agents
         neighbors = self.model.grid.get_neighbors(
             self.pos, moore=True, include_center=False
@@ -372,14 +372,16 @@ class RobotAgent(Agent):
         nearby_agents = [n for n in neighbors if isinstance(n, RobotAgent)]
         # exchange Information directly with encountered peers
         for peer in nearby_agents:
+            # only talk to trusted agents
             if self.is_agent_trusted(peer.unique_id):
-                # Prepare our own report payload to give to the peer
-                # Deliver our report to the peer's queue/gating mechanism
+                # provide the peer robot with our charging station report
                 peer.receive_charging_station_report(
                     self.unique_id, self.charging_station_table
                 )
+                # provide the peer robot with our trust table
                 peer.receive_trust_update(self.unique_id, self.agent_trust_table)
 
+        # get a list of the collection bins that are nearby (adjacent)
         nearby_collection_bins = [
             n for n in neighbors if isinstance(n, CollectionBinAgent)
         ]
@@ -405,17 +407,20 @@ class RobotAgent(Agent):
         entry = f"{id}-{actual}-{timestamp}"
         return entry in self.social_history
 
-    def receive_charging_station_report(self, sender_id, peer_charging_station_table):
+    def receive_charging_station_report(self, peer_robot_id, peer_charging_station_table):
         for peer_charging_station in peer_charging_station_table:
             charging_station = self.get_chargingstation_by_id(peer_charging_station.id)
+            # is there a pending report of a broken charger? if so, we need to see if we can reach consensus
             if charging_station.has_pending_report == True:
                 if self.report_is_newer(
                     peer_charging_station.actual_timestamp,
                     charging_station.actual_timestamp,
                 ):
+                    # what is the status of the charger being reported by the peer? is it broken or working?
                     if peer_charging_station.actual_available == False:
-                        if sender_id not in charging_station.consensus_reporters:
-                            charging_station.consensus_reporters.append(sender_id)
+                        # peer is reporting a broken charger, and we have a pending report, so we need to see if we can reach consensus
+                        if peer_robot_id not in charging_station.consensus_reporters:
+                            charging_station.consensus_reporters.append(peer_robot_id)
                         if (
                             len(charging_station.consensus_reporters)
                             > self.model.consensus_threshold
@@ -433,18 +438,21 @@ class RobotAgent(Agent):
                             if self.model.bad_robot == 1:
                                 self.model.false_report_accepted += 1
                     else:
-                        # print(
-                        #     f"agent-{self.unique_id}: distrust {charging_station.pending_reporter_id}"
-                        # )
+                        # the charging station is working, consensus was not reached (this report still has a pending status)
+                        # so strike the original reporting agent
                         self.update_agent_trust(
                             charging_station.pending_reporter_id, False
                         )
+                        # discard the pending report
                         charging_station.has_pending_report = False
-                        self.update_agent_trust(sender_id, True)
+                        # increase trust for the peer robot
+                        self.update_agent_trust(peer_robot_id, True)
             else:
+                # there is no pending broken charger report, is the peer reporting a broken charger?
                 if peer_charging_station.actual_available == False:
-                    ignore = False
                     # ignore if we already know
+                    ignore = False
+                    # if we know that the charger is broken, and the peer is reporting that it is working, then we ignore the report
                     if charging_station.actual_available == False:
                         self.record_conversation_entry(
                             peer_charging_station.id,
@@ -459,38 +467,42 @@ class RobotAgent(Agent):
                         peer_charging_station.actual_timestamp,
                     ):
                         ignore = True
-                    if ignore == False:
+                    # this robot hasnt heard this before
+                    if ignore == False:                      
                         self.record_conversation_entry(
                             peer_charging_station.id,
                             peer_charging_station.actual_available,
                             peer_charging_station.actual_timestamp,
-                        )
+                        )                        
                         charging_station.has_pending_report = True
                         charging_station.pending_available = False
-                        charging_station.pending_reporter_id = sender_id
-                        if sender_id not in charging_station.consensus_reporters:
-                            charging_station.consensus_reporters.append(sender_id)
+                        charging_station.pending_reporter_id = peer_robot_id
+                        # the peer robot becomes the first report in the consensus list
+                        if peer_robot_id not in charging_station.consensus_reporters:
+                            charging_station.consensus_reporters.append(peer_robot_id)
+                            # but this might be a false report, so we strike the peer robot for reporting a broken charger
+                            # if the report turns out to be true, then the peer robot will be rewarded with a trust increase when consensus is reached
+                            self.update_agent_trust(peer_robot_id, False)
 
-    def receive_trust_update(self, sender_id, peer_agent_trust_table):
-        # print("------------------------------------")
-        # print("my trust table BEFORE:")
-        # print(self.agent_trust_table)
-        # print("incoming trust table:")
-        # print(peer_agent_trust_table)
+    def receive_trust_update(self, peer_robot_id, peer_agent_trust_table):        
         for peer_trust_entry in peer_agent_trust_table:
+            # if the peer robot has an entry for a robot that has strikes, check if the strike value is higher that our own
             if peer_trust_entry.strikes > 0:
-                trust_entry = self.get_trust_entry_by_id(peer_trust_entry.id)
+                # find our own trust entry for the robot that the peer is reporting on
+                trust_entry = self.get_trust_entry_by_id(peer_trust_entry.id)                
                 if trust_entry != None:
-                    if peer_trust_entry.strikes > trust_entry.strikes:
+                    # if we have one and the strikes are higher or equal
+                    if peer_trust_entry.strikes >= trust_entry.strikes:
                         trust_entry.strikes = peer_trust_entry.strikes
+                        if peer_robot_id not in trust_entry.consensus_reporters:
+                            trust_entry.consensus_reporters.append(peer_robot_id)
                 else:
+                    # if we don't have one, then we add it to our own trust table
                     trust_entry = TrustEntry(
                         peer_trust_entry.id, peer_trust_entry.strikes
                     )
-                    # print(f"** adding new trust entry for {peer_trust_entry.id} with strikes {peer_trust_entry.strikes}")
+                    trust_entry.consensus_reporters.append(peer_robot_id)
                     self.agent_trust_table.append(trust_entry)
-        # print("my trust table AFTER:")
-        # print(self.agent_trust_table)
 
 class StorageBinAgent(Agent):
     def __init__(self, model):
@@ -511,10 +523,14 @@ class CollectionBinAgent(Agent):
         super().__init__(model)
         self.agent_trust_table = []
         self.inventory = []  # List to store objects
-        self.package_prep_max = self.model._rng.randint(1, 10)  # Randomize initial package prep counter
+        self.package_prep_max = self.model._rng.randint(
+            1, 10
+        )  # Randomize initial package prep counter
         self.package_prep_counter = 0
         self.agent_trust_report = ""
-        print(f"CollectionBinAgent-{self.unique_id}: package_prep_max={self.package_prep_max}")
+        print(
+            f"CollectionBinAgent-{self.unique_id}: package_prep_max={self.package_prep_max}"
+        )
 
     def update_trust_report(self):
         self.agent_trust_report = ""
@@ -532,7 +548,7 @@ class CollectionBinAgent(Agent):
 
     def add_item(self, item):
         self.package_prep_counter = 0
-        self.inventory.append(item)        
+        self.inventory.append(item)
 
     def remove_item(self):
         if self.inventory:
@@ -562,7 +578,7 @@ class CollectionBinAgent(Agent):
             if peer_trust_entry.strikes > 0:
                 trust_entry = self.get_trust_entry_by_id(peer_trust_entry.id)
                 if trust_entry != None:
-                    if peer_trust_entry.strikes > trust_entry.strikes:
+                    if peer_trust_entry.strikes >= trust_entry.strikes:
                         trust_entry.strikes = peer_trust_entry.strikes
                 else:
                     trust_entry = TrustEntry(
@@ -595,6 +611,7 @@ class ChargingStationAgent(Agent):
         return self.health
 
 
+# this agent class is used for the center position of the grid to eliminate that space as an open position for movement
 class PassiveAgent(Agent):
     def __init__(self, model):
         super().__init__(model)

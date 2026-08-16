@@ -3,8 +3,8 @@ import os
 from collections import defaultdict
 import matplotlib.pyplot as plt
 
-output_path = os.path.join("..\\output", "containment_vs_falsely_accused.png")
-database_path = os.path.join("..\\output", "bad_robot.sqlite")
+output_path = os.path.join("..\\..\\output", "containment_bars.png")
+database_path = os.path.join("..\\..\\output", "bad_robot.sqlite")
 
 conn = sqlite3.connect(database_path)
 cur = conn.cursor()
@@ -38,7 +38,7 @@ labels = [f"c={k[0]}\nms={k[1]}" for k in group_keys]
 
 # --- Build two side-by-side panels, each with its own independent axis ---
 
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(max(14, len(group_keys) * 1.2), 7))
+fig, (ax1) = plt.subplots(1, 1, figsize=(max(14, len(group_keys) * 1.2), 7))
 
 x = range(len(group_keys))
 width = 0.6
@@ -56,13 +56,6 @@ ax1.set_xticklabels(labels, rotation=45, ha="right")
 ax1.set_xlabel("Consensus / Max Strikes group")
 ax1.set_ylabel("Containment Step (mean, successful runs only)")
 ax1.set_title("Containment Step by Group")
-
-ax2.bar(list(x), falsely_accused_means, width, color="#F2A93B")
-ax2.set_xticks(list(x))
-ax2.set_xticklabels(labels, rotation=45, ha="right")
-ax2.set_xlabel("Consensus / Max Strikes group")
-ax2.set_ylabel("Falsely Accused (mean, all runs)")
-ax2.set_title("Falsely Accused by Group")
 
 plt.tight_layout()
 

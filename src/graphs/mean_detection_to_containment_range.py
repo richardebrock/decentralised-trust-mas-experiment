@@ -3,10 +3,10 @@ import os
 import matplotlib.pyplot as plt
 
 output_path = os.path.join(
-    "..\\output",
+    "..\\..\\output",
     "mean_detection_to_containment_range.png"
 )
-database_path = os.path.join("..\\output", "containment_history.sqlite")
+database_path = os.path.join("..\\..\\output", "containment_history.sqlite")
 
 conn = sqlite3.connect(database_path)
 cur = conn.cursor()
@@ -149,7 +149,7 @@ fig.text(
 
 plt.tight_layout(rect=[0, 0.05, 1, 1])
 
-os.makedirs("output", exist_ok=True)
+os.makedirs("..\\..\\output", exist_ok=True)
 
 plt.savefig(
     output_path,

@@ -1,3 +1,4 @@
+// this script was used to generate the content for the run-all-simulations script files
 const fs = require("fs");
 
 let cmd = `python run.py --steps 1000 --consensus 0 --strikes 0 --badrobot 0 --brokencharger 0 --seed 21640 --csvfilename .csv`;

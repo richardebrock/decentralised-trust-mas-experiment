@@ -2,8 +2,8 @@ import sqlite3
 import os
 import matplotlib.pyplot as plt
 
-output_path = os.path.join("..\\output", "delivered_baseline.png")
-database_path = os.path.join("..\\output", "baseline.sqlite")
+output_path = os.path.join("..\\..\\output", "delivered_baseline.png")
+database_path = os.path.join("..\\..\\output", "baseline.sqlite")
 
 conn = sqlite3.connect(database_path)
 cur = conn.cursor()

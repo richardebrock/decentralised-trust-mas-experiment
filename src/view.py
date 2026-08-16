@@ -18,6 +18,14 @@ from importlib.metadata import version
 
 def agent_portrayal(agent):
     if isinstance(agent, RobotAgent):
+        if agent.is_bad_robot:
+            return {
+                "color": "#C62828",
+                "size": 30,
+                "marker": "o",
+                "edgecolors": "black",
+                "linewidths": 1,
+            }
         if agent.waybill != None:
             return {
                 "color": "#F2A93B",

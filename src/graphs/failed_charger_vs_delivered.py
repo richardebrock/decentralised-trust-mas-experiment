@@ -3,8 +3,8 @@ import os
 from collections import defaultdict
 import matplotlib.pyplot as plt
 
-output_path = os.path.join("..\\output", "failed_charger_vs_delivered.png")
-database_path = os.path.join("..\\output", "broken_charger.sqlite")
+output_path = os.path.join("..\\..\\output", "failed_charger_vs_delivered.png")
+database_path = os.path.join("..\\..\\output", "broken_charger.sqlite")
 
 conn = sqlite3.connect(database_path)
 cur = conn.cursor()

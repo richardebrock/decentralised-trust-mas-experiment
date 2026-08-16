@@ -88,10 +88,10 @@ def import_csv(csv_path, table_name, columns):
         conn.close()
 
 def main():
-  import_csv("..\\output\\containment_history.csv", CONTAINMENT_TABLE_NAME, CONTAINMENT_COLUMNS)
-  import_csv("..\\output\\baseline.csv", SIMRUN_TABLE_NAME, SIMRUN_COLUMNS)
-  import_csv("..\\output\\bad_robot.csv", SIMRUN_TABLE_NAME, SIMRUN_COLUMNS)
-  import_csv("..\\output\\broken_charger.csv", SIMRUN_TABLE_NAME, SIMRUN_COLUMNS)
+  import_csv("..\\..\\output\\containment_history.csv", CONTAINMENT_TABLE_NAME, CONTAINMENT_COLUMNS)
+  import_csv("..\\..\\output\\baseline.csv", SIMRUN_TABLE_NAME, SIMRUN_COLUMNS)
+  import_csv("..\\..\\output\\bad_robot.csv", SIMRUN_TABLE_NAME, SIMRUN_COLUMNS)
+  import_csv("..\\..\\output\\broken_charger.csv", SIMRUN_TABLE_NAME, SIMRUN_COLUMNS)
 
 if __name__ == "__main__":
     main()

@@ -5,7 +5,7 @@ def heuristic(a, b):
     return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
 
-def astar(grid_width, grid_height, obstacles, start, goal):
+def astar(grid_width, grid_height, obstacles, start, goal, rng):
     """
     Returns a list of (x, y) tuples from start → goal (exclusive of start),
     or an empty list if no path exists.
@@ -34,7 +34,11 @@ def astar(grid_width, grid_height, obstacles, start, goal):
             return path
 
         x, y = current
-        for dx, dy in [(0, 1), (0, -1), (1, 0), (-1, 0)]:
+        
+        neighbours = [(0, 1), (0, -1), (1, 0), (-1, 0)]        
+        rng.shuffle(neighbours)
+        
+        for dx, dy in neighbours:
             neighbour = (x + dx, y + dy)
             nx, ny = neighbour
 
