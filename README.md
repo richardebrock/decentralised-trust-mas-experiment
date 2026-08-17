@@ -6,10 +6,10 @@ For more information, refer to Chapter 3 Methodology in my dissertation "Decentr
 
 ## Installation
 
-This experiment was developed and tested on a Windows 10 workstation, it has not been tested on Linux but in theory it should work without issue however the batch files cannot be used.
+This experiment was developed and tested on a Windows 10 workstation and was tested on Ubuntu Linux.
 
 1. Open a command / terminal window
-2. Clone the repository using `git clone https://github.com/richardebrock/decentralised-trust-mas-experiment.git`
+2. Clone the repository using `git clone https://github.com/richardebrock/decentralised-trust-mas-experiment.git` or download the zip file using this link: [https://github.com/richardebrock/decentralised-trust-mas-experiment/archive/refs/heads/main.zip](github.com/richardebrock/decentralised-trust-mas-experiment/archive/refs/heads/main.zip)
 3. Change directory to the project directory: 
 
 |Windows|Linux|
@@ -31,17 +31,7 @@ This experiment was developed and tested on a Windows 10 workstation, it has not
 
 There are two ways to run the simulation:
 
-#### 1. Scripted command line run of simulation for each consensus and maximum trust configuration 
-
-From a command window / terminal, execute:
-
-|Windows|Linux|
-|-------|-----|
-|`run_all_simulations.bat`|`chmod +x run_all_simulations.sh` <br>`./run_all_simulations.sh`|
-
-Press Ctrl+C to stop this simulation at any time. Results are written to a sub-directory of the project root folder title `output`. This folder will be created if it does not already exist. It is advisable to delete all files in the `output` folder if the scripts are being re-run.
-
-#### 2. Interactive visualisation of a single simulation with adjustable configuration
+#### 1. Interactive visualisation of a single simulation with adjustable configuration
 
 From a command window / terminal, execute:
 
@@ -52,6 +42,16 @@ From a command window / terminal, execute:
 The script will open a browser window and navigate to the simulation user interface.
 
 **Note** Some notes on using the interactive visualisation. If you adjust any of the simulation variables, you must click `Reset` before you click `Start`, in order for the changes to be applied.
+
+#### 2. Scripted command line run of simulation for each consensus and maximum trust configuration 
+
+From a command window / terminal, execute:
+
+|Windows|Linux|
+|-------|-----|
+|`run_all_simulations.bat`|`chmod +x run_all_simulations.sh` <br>`./run_all_simulations.sh`|
+
+Press Ctrl+C to stop this simulation at any time. Results are written to a sub-directory of the project root folder title `output`. This folder will be created if it does not already exist. It is advisable to delete all files in the `output` folder if the scripts are being re-run.
 
 ### 3. Generating graphs
 
