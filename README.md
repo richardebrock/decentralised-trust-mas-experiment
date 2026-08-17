@@ -6,12 +6,22 @@ For more information, refer to Chapter 3 Methodology in my dissertation "Decentr
 
 ## Installation
 
-This expirement was developed and tested on a Windows 10 workstation, it has not been tested on Linux but in theory it should work without issue however the batch files cannot be used.
+This experiment was developed and tested on a Windows 10 workstation, it has not been tested on Linux but in theory it should work without issue however the batch files cannot be used.
 
 1. Open a command / terminal window
-2. Create a new Python environment
-3. Change directory to the `simulation` folder.
-4. Install the required modules using the command
+2. Clone the repository using `git clone https://github.com/richardebrock/decentralised-trust-mas-experiment.git`
+3. Change directory to the project directory: 
+
+|Windows|Linux|
+|-------|-----|
+|`cd decentralised-trust-mas-experiment`|`cd ./decentralised-trust-mas-experiment`|
+4. Change directory to the `src` folder.
+5. Create a new Python environment to store the libraries required by the simulation:
+
+|Windows|Linux|
+|-------|-----|
+|`python -m venv venv`<br>`.\venv\scripts\activate.bat`|`python3 -m venv venv`<br>`source venv/bin/activate`|
+6. Install the required modules using the command
 
 |Windows|Linux|
 |-------|-----|
@@ -21,7 +31,7 @@ This expirement was developed and tested on a Windows 10 workstation, it has not
 
 There are two ways to run the simulation:
 
-### 1. Scripted command line run of simulation for each consensus and maximum trust configuration 
+#### 1. Scripted command line run of simulation for each consensus and maximum trust configuration 
 
 From a command window / terminal, execute:
 
@@ -31,7 +41,7 @@ From a command window / terminal, execute:
 
 Press Ctrl+C to stop this simulation at any time. Results are written to a sub-directory of the project root folder title `output`. This folder will be created if it does not already exist. It is advisable to delete all files in the `output` folder if the scripts are being re-run.
 
-### 2. Interactive visualisation of a single simulation with adjustable configuration
+#### 2. Interactive visualisation of a single simulation with adjustable configuration
 
 From a command window / terminal, execute:
 
